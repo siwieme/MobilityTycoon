@@ -56,6 +56,7 @@
     </ol>
   {/if}
 
+  {#if d.mode === 'train' && d.stops.length > 1}<button class="btn sm ghost" onclick={() => game.fillStops()}>{t('editor.between')}</button>{/if}
   {#if f && !f.ok}<p class="note bad">{t(`err.${f.err}`, f.errArgs)}</p>{/if}
 
   {#if d.stops.length > 1}
@@ -72,7 +73,7 @@
         <div class="stack list">
           {#each list.filter((x) => x.ok) as s, i}
             {@const x = game.types.get(s.type)!}
-            <button class="item" class:on={d.type === s.type} onclick={() => { list = null; game.autoCount = !d.id; later(() => { d.type = s.type; }); }}>
+            <button class="item" class:on={d.type === s.type} onclick={() => { list = null; game.autoCount = !d.id; game.picked = true; later(() => { d.type = s.type; }); }}>
               <span class="grow"><b>{x.name}</b>{#if i === 0 && s.afford}<span class="tag">{t('editor.recommended')}</span>{/if}<br /><span class="small soft">{s.need} × {num(x.cap)}, {money(s.cost)}</span></span>
               <span class="right small n"><span class:good={s.profit > 0} class:bad={s.profit < 0}>{signed(s.profit)}</span><br /><span class:bad={!s.afford} class="soft">{days(s.payback)}</span></span>
             </button>
@@ -85,7 +86,8 @@
 
     <div class="sec">
       <h3>{t('line.timetable')}</h3>
-      <Timetable mode={d.mode} plan={d.plan} onchange={(p: Plan) => later(() => (d.plan = p))} />
+      <Timetable mode={d.mode} plan={d.plan} onchange={(p: Plan) => { game.autoPlan = false; later(() => (d.plan = p)); }} />
+      {#if game.autoPlan && !d.id}<p class="small dim">{t('editor.auto')}</p>{/if}
       <label class="field"><span>{t('line.fare')}: <b class="n">{Math.abs(d.fare - 1) < 0.01 ? t('line.fareNormal') : pct(d.fare)}</b></span><input type="range" min="0.6" max="1.8" step="0.05" value={d.fare} onchange={(e) => later(() => (d.fare = Number(e.currentTarget.value)))} /></label>
     </div>
 

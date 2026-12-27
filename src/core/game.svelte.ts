@@ -75,6 +75,8 @@ class Game {
   forecast = $state.raw<Forecast | null>(null);
   quote = $state.raw<Quote | null>(null);
   autoCount = $state(true);
+  /** the timetable follows demand until the player changes it */
+  autoPlan = $state(true);
   busy = $state(0);
   /** show today's residents and jobs on the map */
   heat = $state(false);
@@ -224,17 +226,18 @@ class Game {
     const used = new Set(this.s.lines.map((l) => l.color));
     this.draft = {
       mode, name: `${{ train: 'IC', tram: 'T', bus: '', coach: 'X', plane: 'F' }[mode]}${n}`, color: LINE_COLORS.find((c) => !used.has(c)) ?? LINE_COLORS[n % LINE_COLORS.length],
-      stops: [], road: mode === 'train' || mode === 'plane' ? undefined : [], newStops: [], plan: { ...DEFAULT_PLAN[mode] }, fare: 1, type: null, count: 1, lease: false,
+      stops: [], road: mode === 'train' || mode === 'plane' ? undefined : [], newStops: [], plan: { ...DEFAULT_PLAN[mode] }, fare: 1, type: null, count: 1, lease: mode === 'plane' && !this.s.rich,
     };
     this.ghosts = [];
     this.forecast = this.quote = null;
-    this.autoCount = true;
+    this.autoCount = this.autoPlan = true;
+    this.picked = false;
     this.panel = 'editor';
   }
   async editLine(id: string) {
     const d = await this.call('draft', id);
     this.draft = { ...d, newStops: [] };
-    this.autoCount = false;
+    this.autoCount = this.autoPlan = false;
     this.panel = 'editor';
     await this.refreshDraft();
   }
@@ -253,6 +256,15 @@ class Game {
       return;
     }
     d.stops.push(id);
+    await this.refreshDraft();
+  }
+  async fillStops() {
+    const d = this.draft;
+    if (!d || d.mode !== 'train' || d.stops.length < 2) return;
+    const r = await this.call('between', d.stops, d.type);
+    if (this.draft !== d) return;
+    if (r.length === d.stops.length) return void this.toast(t('editor.noBetween'), 'info');
+    d.stops = r;
     await this.refreshDraft();
   }
   /** Bus, tram and coach stops go on the street nearest to the click. */
@@ -320,6 +332,8 @@ class Game {
     }
   }
 
+  /** the player chose the vehicle */
+  picked = false;
   private calc = 0;
   /** Recalculate track, forecast and costs after a change to the draft. */
   async refreshDraft() {
@@ -338,11 +352,15 @@ class Game {
         this.forecast = this.quote = null;
         return;
       }
+      if (this.autoPlan && !d.id) {
+        const best = await this.call('tune', this.picked ? d : { ...$state.snapshot(d), type: null });
+        if (stale()) return;
+        if (best) Object.assign(d, { type: best.type, plan: best.plan }, this.autoCount ? { count: best.count } : {});
+      }
       if (!d.type && !d.id) {
         const r = await this.call('recommend', d);
         if (stale()) return;
-        const best = r.find((x) => x.ok);
-        if (best) d.type = best.type;
+        d.type = r.find((x) => x.ok)?.type ?? r[0]?.type ?? null;
       }
       let f = await this.call('forecast', d);
       if (stale()) return;

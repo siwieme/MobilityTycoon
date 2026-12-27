@@ -86,9 +86,12 @@ export class Demand {
     const [m, n] = [a.node, b.node];
     const km = haversineKm(a.lat, a.lon, b.lat, b.lon);
     const s = this.station(m);
-    const near = km < 600 && s.z ? ((m.pax - s.far * s.k) * this.pull(n) * nearDecay(km) * (m.cc === n.cc ? 1 : BORDER_NEAR)) / s.z : 0;
+    // people go home again: both directions carry the same number
+    const o = this.station(n);
+    const day = (x: Station, p: RailNode, q: RailNode) => (x.z ? ((p.pax - x.far * x.k) * this.pull(q)) / x.z : 0);
+    const near = km < 600 ? ((day(s, m, n) + day(o, n, m)) / 2) * nearDecay(km) * (m.cc === n.cc ? 1 : BORDER_NEAR) : 0;
     const far = km > 40 && km < 2200 ? this.farRaw(m, n, km) : 0;
-    return near + (far > 0.5 ? far * Math.sqrt(s.k * this.station(n).k) : far * s.k);
+    return near + far * Math.sqrt(s.k * o.k);
   }
   rail(a: Place, b: Place): number {
     return this.railToday(a, b) * LATENT;
@@ -155,7 +158,9 @@ export class Demand {
   local(a: CityStop, b: CityStop, km: number, served: number, k: (s: CityStop) => number): number {
     const radius = Math.sqrt(a.cityPop / 3500 / Math.PI);
     const whole = a.cityPop * (0.35 + 0.65 * 0.5) * Demand.decay(radius * 0.65);
-    return (Demand.trips(a) * k(a) * Demand.attr(b) * k(b) * Demand.decay(km)) / Math.max(whole, served, 1);
+    // big cities already have a dense network of metros and other lines
+    const open = Math.min(3, Math.max(0.9, 2.6 * (a.cityPop / 100_000) ** -0.25));
+    return (open * Demand.trips(a) * k(a) * Demand.attr(b) * k(b) * Demand.decay(km)) / Math.max(whole, served, 1);
   }
 }
 
@@ -169,10 +174,10 @@ export function altCost(kind: 'local' | 'rail' | 'air', km: number): number {
     return 12 + (road / (50 + 55 * Math.min(1, road / 90))) * 60 + (road * 0.15) / VOT;
   }
   // another airline, or the train/car on short distances
-  return Math.min(altCost('rail', km), 150 + (km / 800) * 60 + (45 + 0.085 * km) / VOT);
+  return Math.min(altCost('rail', km), 185 + (km / 800) * 60 + (45 + 0.085 * km) / VOT);
 }
 
-const TOP = { local: 0.55, rail: 0.8, air: 0.62 };
+const TOP = { local: 0.55, rail: 0.8, air: 0.66 };
 export function choose(kind: 'local' | 'rail' | 'air', cost: number, alt: number): number {
   const theta = kind === 'local' ? 7 : 9 + 0.09 * alt;
   return TOP[kind] / (1 + Math.exp((cost - alt) / theta));

@@ -356,7 +356,7 @@ export class Network {
       for (const { rt, i } of this.at[p]) {
         if (arrived?.rt === rt) continue;
         const head = Math.max((rt.line.plan.peak + rt.line.plan.day) / 2, rt.cycle / rt.have);
-        const start = c + waitFor(head, rt.mode) * 1.4 + (p === from ? 0 : 5) + (rt.mode === 'plane' ? 70 : 0);
+        const start = c + waitFor(head, rt.mode) * 1.4 + (p === from ? 0 : 5) + (rt.mode === 'plane' ? 70 : rt.mode === 'tram' ? -3 : 0); // people like trams better than buses
         const feel = 1.18 - 0.06 * rt.comfort;
         const cheap = isLocal(rt.mode) && arrived !== undefined;
         for (let j = 0; j < rt.line.stops.length; j++) {
@@ -474,7 +474,7 @@ export class Network {
           for (const x of bo) if (x.i !== i) add(kind, i, x.i, base * x.w * 0.5 * 1.3, km, plus - 9, week);
         }
     };
-    long(stations, 'rail', (i, j) => D.rail(P[i], P[j]) * Math.sqrt(grow(P[i].id) * grow(P[j].id)), 15);
+    long(stations, 'rail', (i, j) => D.rail(P[i], P[j]) * Math.sqrt(grow(P[i].id) * grow(P[j].id)), 2);
     long(airports, 'air', (i, j) => D.air(P[i], P[j]) * Math.sqrt(grow(P[i].id) * grow(P[j].id)), 55);
     return out;
   }

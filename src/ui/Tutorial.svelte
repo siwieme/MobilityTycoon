@@ -9,7 +9,7 @@
     else if (n === 2 && (game.draft?.stops.length ?? 0) > 1 && game.forecast) game.tutorial = 3;
     else if (n < 4 && game.s.lines.length) game.tutorial = 4;
     else if (n === 4 && game.speed > 0) game.tutorial = 5;
-    else if (n === 5 && game.s.concessions.length) game.tutorial = 6;
+    else if (n === 5 && game.s.totals.pax > 200) game.tutorial = 6;
   });
   function end() {
     game.tutorial = 0;

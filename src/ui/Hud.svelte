@@ -31,7 +31,7 @@
 <header>
   <div class="money">
     <b class="n" class:bad={game.s.cash < 0 && !game.s.rich}>{game.s.rich ? t('hud.unlimited') : money(game.s.cash)}</b>
-    <span title={t('hud.pax')}><Icon name="people" size={16} /><span class="n">{num(Math.round(yest?.pax ?? 0))}</span></span>
+    <span title={t('hud.pax')}><Icon name="people" size={16} /><span class="n">{num(Math.round(yest?.pax ?? game.s.today.pax))}</span></span>
     <span title={t('hud.rep')}><Icon name="star" size={16} /><span class="n">{num(game.s.rep, 0)}</span></span>
   </div>
   <div class="time">
@@ -80,6 +80,7 @@
   .hits { position: absolute; top: 48px; right: 0; width: 318px; max-width: calc(100vw - 24px); display: grid; border-radius: 10px; overflow: hidden; background: var(--panel); box-shadow: 0 10px 34px #000a, 0 0 0 1px var(--line); }
   .hits button { display: flex; gap: 10px; align-items: center; padding: 9px 12px; }
   .hits button:hover { background: var(--raise); }
+  @media (max-width: 1240px) { .money, .time { padding: 7px 10px; gap: 9px; } .speeds { gap: 0; } .speeds button { min-width: 32px; padding: 0 4px; } .now { min-width: 98px; } }
   @media (max-width: 820px) {
     header { left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); justify-content: space-between; gap: 6px; }
     .money, .time { padding: 6px 9px; gap: 9px; }

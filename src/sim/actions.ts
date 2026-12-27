@@ -27,7 +27,7 @@ export interface Draft {
   lease: boolean;
 }
 export interface QuoteItem {
-  key: 'stations' | 'gates' | 'stops' | 'track' | 'depot' | 'vehicles' | 'deposit';
+  key: 'contract' | 'stations' | 'gates' | 'stops' | 'track' | 'depot' | 'vehicles' | 'deposit';
   n: number;
   cost: number;
 }
@@ -62,8 +62,8 @@ export interface Forecast {
   others: number;
 }
 
-export const STOP_COST: Partial<Record<Mode, number>> = { bus: 6_000, tram: 60_000, coach: 10_000 };
-export const TRACK_COST = 1_400_000;
+export const STOP_COST: Partial<Record<Mode, number>> = { bus: 6_000, tram: 35_000, coach: 10_000 };
+export const TRACK_COST = 1_100_000;
 export const UPGRADE = {
   electrify: { km: 600_000, days: 0.35 },
   double: { km: 2_400_000, days: 0.8 },
@@ -83,6 +83,18 @@ export interface Suggestion {
   payback: number;
   afford: boolean;
 }
+
+/** Daily profit after setting money aside for the vehicles, plus a little for every passenger carried. */
+const worth = (x: Suggestion) => x.profit - x.cost / 900 + x.pax * 0.05;
+
+/** Timetables to try, from rare to frequent. */
+const PLANS: Record<Mode, [number, number, number][]> = {
+  bus: [[60, 60, 60], [30, 60, 60], [20, 30, 60], [15, 20, 30], [12, 15, 30], [10, 12, 20], [8, 10, 20], [6, 8, 15], [5, 6, 12]],
+  tram: [[20, 30, 30], [15, 20, 30], [12, 15, 20], [10, 12, 20], [8, 10, 20], [6, 8, 15], [5, 6, 12]],
+  train: [[240, 240, 240], [120, 120, 240], [60, 120, 120], [60, 60, 120], [30, 60, 60], [30, 30, 60], [20, 30, 60], [15, 30, 60], [15, 20, 30], [10, 15, 30]],
+  coach: [[720, 720, 720], [360, 360, 720], [240, 240, 360], [180, 180, 240], [120, 120, 240], [60, 120, 120], [60, 60, 120], [30, 60, 120]],
+  plane: [[1440, 1440, 1440], [720, 720, 720], [480, 480, 480], [360, 360, 360], [240, 240, 240], [180, 180, 180], [120, 120, 120], [90, 90, 90], [60, 60, 60]],
+};
 
 /** Expected results of one line on an average weekday, with full vehicles taken into account. */
 export function estimate(sim: Sim, net: Network, rt: LineRt, lease = false, as: LineRt = rt): Omit<Forecast, 'others'> {
@@ -121,7 +133,7 @@ export function estimate(sim: Sim, net: Network, rt: LineRt, lease = false, as: 
   if (rt.mode === 'bus' || rt.mode === 'tram') {
     const part = rt.line.stops.filter((id) => {
       const st = sim.world.places.get(id)?.stop;
-      return st && sim.s.concessions.includes(`${st.cc}:${st.city}`);
+      return st && (rt.line.id === '~draft' || as.line.id === '~draft' || sim.s.concessions.includes(`${st.cc}:${st.city}`));
     }).length / rt.line.stops.length;
     rev += pax * part * SUBSIDY * sim.s.diff.subsidy;
   }
@@ -208,6 +220,7 @@ export class Actions {
         }
         if (n) items.push({ key: 'gates', n, cost });
       }
+      for (const c of this.newCities(places, d.mode)) items.push({ key: 'contract', n: 1, cost: concessionCost(c.pop) });
       const sc = STOP_COST[d.mode];
       const used = new Set(s.lines.filter((l) => l.mode === d.mode).flatMap((l) => l.stops));
       if (sc) {
@@ -239,6 +252,13 @@ export class Actions {
     });
   }
 
+  /** City buses and trams run under a contract with the city, signed when the first line opens there. */
+  private newCities(places: { stop?: CityStop }[], mode?: Mode): { key: string; pop: number }[] {
+    const out = new Map<string, number>();
+    for (const { stop } of places) if (stop?.city) out.set(`${stop.cc}:${stop.city}`, stop.cityPop);
+    return mode === 'coach' ? [] : [...out].filter(([k]) => !this.s.concessions.includes(k)).map(([key, pop]) => ({ key, pop }));
+  }
+
   /** Cheapest way to get room for `n` vehicles: a new depot, enlarged as needed. */
   private depotFor(k: DepotKind, n: number): { n: number; cost: number; level: number } {
     const miss = n - room(this.s, k);
@@ -264,28 +284,65 @@ export class Actions {
   }
   /** Compare all vehicles that can run this line, best earners first. */
   recommend(d: Draft): Suggestion[] {
+    return this.withStops(d, () => this.compare(d, null));
+  }
+  private compare(d: Draft, only: string | null): Suggestion[] {
+    const line = this.draftLine(d);
+    const all = [...this.w.types.values()].filter((t) => t.kind === d.mode && (!only || t.id === only));
+    const none = (t: VehicleType, rt: LineRt): Suggestion => ({ type: t.id, ok: false, err: rt.err, need: rt.need, pax: 0, profit: 0, cost: 0, payback: Infinity, afford: false });
+    const rts = all.map((t) => {
+      const one = compileLine(this.w, line, [t], 1);
+      const n = one.need;
+      return { t, rt: n === 1 ? one : compileLine(this.w, line, new Array(n).fill(t), n) };
+    });
+    const good = rts.filter((x) => x.rt.ok).sort((a, b) => a.rt.run - b.rt.run);
+    if (!good.length) return rts.map(({ t, rt }) => none(t, rt));
+    // vehicles that are about as fast attract about as many people: work out each group once
+    const groups: { from: number; as: LineRt; net: Network }[] = [];
+    const group = new Map<string, (typeof groups)[number]>();
+    for (const { t, rt } of good) {
+      let g = groups[groups.length - 1];
+      if (!g || rt.run > g.from * 1.08) {
+        const net = new Network(this.w, this.sim.demand, this.s);
+        net.build(this.s.min, { line, types: rt.types, have: rt.have });
+        groups.push((g = { from: rt.run, net, as: net.rts.get(line.id)! }));
+      }
+      group.set(t.id, g);
+    }
+    return rts
+      .map(({ t, rt }) => {
+        const g = group.get(t.id);
+        if (!g) return none(t, rt);
+        const e = estimate(this.sim, g.net, rt, d.lease, g.as);
+        const cost = (d.lease ? leaseDeposit(t) : t.price) * rt.need;
+        return { type: t.id, ok: true, err: null, need: rt.need, pax: e.pax, profit: e.profit, cost, payback: e.profit > 0 ? cost / e.profit : Infinity, afford: this.s.rich || cost <= this.s.cash * 0.8 };
+      })
+      .sort((a, b) => Number(b.ok) - Number(a.ok) || Number(b.afford) - Number(a.afford) || worth(b) - worth(a));
+  }
+  /** Find a timetable (and vehicle, unless chosen) that suits the demand. */
+  tune(d: Draft): { type: string; plan: Plan; count: number } | null {
     return this.withStops(d, () => {
-      const line = this.draftLine(d);
-      const all = [...this.w.types.values()].filter((t) => t.kind === d.mode);
-      const rts = all.map((t) => {
-        const one = compileLine(this.w, line, [t], 1);
-        const n = one.need;
-        return { t, rt: n === 1 ? one : compileLine(this.w, line, new Array(n).fill(t), n) };
-      });
-      const good = rts.filter((x) => x.rt.ok).sort((a, b) => a.rt.run - b.rt.run);
-      const mid = good[Math.floor(good.length / 2)];
-      if (!mid) return rts.map(({ t, rt }) => ({ type: t.id, ok: false, err: rt.err, need: rt.need, pax: 0, profit: 0, cost: 0, payback: Infinity, afford: false }));
-      const net = new Network(this.w, this.sim.demand, this.s);
-      net.build(this.s.min, { line, types: mid.rt.types, have: mid.rt.have });
-      const as = net.rts.get(line.id)!;
-      return rts
-        .map(({ t, rt }) => {
-          if (!rt.ok) return { type: t.id, ok: false, err: rt.err, need: rt.need, pax: 0, profit: 0, cost: 0, payback: Infinity, afford: false };
-          const e = estimate(this.sim, net, rt, d.lease, as);
-          const cost = (d.lease ? leaseDeposit(t) : t.price) * rt.need;
-          return { type: t.id, ok: true, err: null, need: rt.need, pax: e.pax, profit: e.profit, cost, payback: e.profit > 0 ? cost / e.profit : Infinity, afford: this.s.rich || cost <= this.s.cash };
-        })
-        .sort((a, b) => Number(b.ok) - Number(a.ok) || Number(b.afford) - Number(a.afford) || b.profit - b.cost / 900 - (a.profit - a.cost / 900));
+      let best: { type: string; plan: Plan; count: number } | null = null;
+      let bw = -Infinity;
+      const list = PLANS[d.mode];
+      const test = (i: number) => {
+        const [peak, day, eve] = list[i];
+        const plan = { ...d.plan, peak, day, eve };
+        const x = this.compare({ ...d, plan }, d.type).find((y) => y.ok);
+        if (!x) return false;
+        const w = worth(x) - (x.afford ? 0 : 1e6 + x.cost);
+        if (w <= bw) return false;
+        bw = w;
+        best = { type: x.type, plan, count: x.need };
+        return true;
+      };
+      // climb from the middle: people only come when a service is frequent enough to be useful
+      const mid = Math.floor(list.length / 2);
+      if (!test(mid)) return best;
+      let i = mid + 1;
+      while (i < list.length && test(i)) i++;
+      if (i === mid + 1) for (i = mid - 1; i >= 0 && test(i); ) i--;
+      return best;
     });
   }
   private total(net: Network, skip: string) {
@@ -312,6 +369,7 @@ export class Actions {
     });
     this.pay(q.total);
     for (const x of d.newStops ?? []) if (d.stops.includes(x.id) && !s.stops.some((y) => y.id === x.id)) s.stops.push(x);
+    for (const c of this.newCities(s.stops.filter((x) => d.stops.includes(x.id)).map((stop) => ({ stop })), d.mode)) s.concessions.push(c.key);
     if (d.mode === 'train' || d.mode === 'plane') for (const id of d.stops) s.presence[id] ??= 1;
     if (d.mode === 'plane') this.addGates(d);
     let line = d.id ? s.lines.find((l) => l.id === d.id) : undefined;

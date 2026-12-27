@@ -167,7 +167,7 @@
   aside.wide { width: min(980px, calc(100vw - 82px)); }
   .x { position: sticky; top: -8px; float: right; display: grid; place-items: center; width: 36px; height: 36px; margin: -8px -8px 0 8px; border-radius: 8px; color: var(--soft); background: var(--panel); z-index: 2; }
   .x:hover { background: var(--raise); color: var(--text); }
-  .toasts { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 20; width: max-content; max-width: 92vw; pointer-events: none; }
+  .toasts { position: fixed; right: 68px; top: 80px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 20; width: max-content; max-width: 92vw; pointer-events: none; }
   .toasts div { padding: 10px 16px; border-radius: 9px; background: var(--raise2); box-shadow: 0 6px 24px #0008; font-weight: 500; }
   .toasts .good { background: #17402c; color: #c9f7dd; }
   .toasts .bad { background: #56222b; color: #ffd9d9; }
@@ -183,7 +183,7 @@
     .moremenu b { top: 13px; right: 12px; }
     aside, aside.wide { left: 0; right: 0; width: auto; top: auto; bottom: calc(59px + env(safe-area-inset-bottom)); max-height: 52vh; padding: 16px 16px 22px; border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -10px 40px #0008; }
     aside.wide { max-height: 80vh; }
-    .toasts { bottom: 80px; }
+    .toasts { right: 60px; top: calc(76px + env(safe-area-inset-top)); }
   }
   @media (max-height: 640px) and (min-width: 821px) { nav { justify-content: flex-start; overflow-y: auto; } nav button { padding: 5px 2px 4px; } }
 </style>

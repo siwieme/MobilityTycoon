@@ -2,7 +2,7 @@
   import { game } from '../core/game.svelte.ts';
   import { country, money, num, shortDate, t } from '../core/i18n.svelte.ts';
   import { COUNTRIES } from '../core/config';
-  import { DEPOT_COST, DEPOT_ROOM, LICENCE, LICENCE_REP, concessionCost, depotUpgrade } from '../sim/economy';
+  import { DEPOT_COST, DEPOT_ROOM, LICENCE, LICENCE_REP, depotUpgrade } from '../sim/economy';
   import type { DepotKind, Project } from '../core/types';
   import Icon from './Icon.svelte';
 
@@ -16,7 +16,6 @@
     void game.call('company').then((x) => (co = x), () => {});
   });
   const KINDS: DepotKind[] = ['road', 'tram', 'rail', 'air'];
-  const cities = $derived([...new Map(game.s.stops.map((x) => [`${x.cc}:${x.city}`, x])).values()].filter((x) => x.city));
   const picks = $derived(game.picking ?? []);
   $effect(() => {
     if (work && picks.length === 2) void game.call('quoteProject', work, picks[0], picks[1]).then((x) => (quote = x), () => {});
@@ -42,9 +41,7 @@
 <div class="sec first">
   <h3>{t('build.concessions')}</h3>
   <p class="small soft">{t('build.concessionsText')}</p>
-  {#each cities as c}
-    {@const have = game.s.concessions.includes(`${c.cc}:${c.city}`)}
-    <div class="item"><span class="grow">{c.city}</span>{#if have}<span class="good small">{t('build.owned')}</span>{:else}<button class="btn sm go" onclick={() => game.do('concession', c.cc, c.city)}>{t('build.sign', { x: money(concessionCost(c.cityPop)) })}</button>{/if}</div>
+  {#each game.s.concessions as c}<div class="item slim"><span class="grow">{c.slice(3)}</span><span class="good small">{t('build.owned')}</span></div>
   {:else}<p class="small dim">{t('build.noCities')}</p>{/each}
 </div>
 <div class="sec">

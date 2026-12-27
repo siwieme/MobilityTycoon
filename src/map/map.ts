@@ -85,7 +85,7 @@ export class GameMap {
     this.layers();
     this.ready = true;
     this.events();
-    game.flyTo = (at, z) => map.flyTo({ center: at, zoom: z ?? Math.max(map.getZoom(), 12), duration: 1400, padding: this.padding() });
+    game.flyTo = (at, z) => map.flyTo({ center: at, zoom: z ?? Math.max(map.getZoom(), 12), duration: 1400, offset: this.offset() });
     game.fit = (pts) => this.fit(pts);
     const frame = (now: number) => {
       this.raf = requestAnimationFrame(frame);
@@ -104,6 +104,11 @@ export class GameMap {
   private padding() {
     const wide = innerWidth > 820;
     return wide ? { left: 460, right: 60, top: 80, bottom: 40 } : { left: 30, right: 30, top: 90, bottom: Math.round(innerHeight * 0.5) };
+  }
+  /** centre of the part of the map that panels leave free */
+  private offset(): [number, number] {
+    const p = this.padding();
+    return [(p.left - p.right) / 2, (p.top - p.bottom) / 2];
   }
   fit(pts: LngLat[]) {
     if (!pts.length || !this.map) return;
@@ -129,7 +134,10 @@ export class GameMap {
       m.addSource(id, { type: 'geojson', data: fc(), ...(id === 'rail' ? { tolerance: 0.6 } : {}) });
     const col: ExpressionSpecification = ['get', 'color'];
     const w = (a: number, b: number, c: number): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], 5, a, 10, b, 15, c];
-    const firstLabel = m.getStyle().layers.find((l) => l.type === 'symbol')?.id;
+    // our lines go above all roads and below the names (the style also has early symbols such as one-way arrows)
+    const base = m.getStyle().layers;
+    const lastDrawn = base.findLastIndex((l) => l.type !== 'symbol');
+    const firstLabel = base[lastDrawn + 1]?.id;
 
     m.addLayer({ id: 'heat', type: 'circle', source: 'heat', layout: { visibility: 'none' }, paint: {
       'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 11, 2.2, 17, 90], 'circle-blur': 0.7, 'circle-opacity': ['interpolate', ['linear'], ['+', ['get', 'p'], ['get', 'j']], 0, 0.05, 150, 0.35, 700, 0.75],
@@ -138,9 +146,9 @@ export class GameMap {
       'line-color': ['match', ['get', 'v'], 0, '#7d6c56', '#4a6480'], 'line-width': ['interpolate', ['linear'], ['zoom'], 5, ['case', ['>', ['get', 's'], 220], 1.1, 0.5], 10, ['case', ['>', ['get', 't'], 1], 2, 1.2], 15, 3], 'line-opacity': 0.75 } }, firstLabel);
     m.addLayer({ id: 'works', type: 'line', source: 'works', minzoom: 11, paint: { 'line-color': '#ff8a4c', 'line-width': w(1, 2, 4), 'line-dasharray': [1.5, 1.2] } }, firstLabel);
     m.addLayer({ id: 'lines-case', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#080d13', 'line-width': w(3.4, 6, 11), 'line-opacity': 0.85 } }, firstLabel);
-    m.addLayer({ id: 'lines', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': col, 'line-width': w(1.8, 3.4, 6.5), 'line-opacity': ['case', ['get', 'dim'], 0.3, 1] } }, firstLabel);
+    m.addLayer({ id: 'lines', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': col, 'line-width': w(1.8, 3.4, 6.5), 'line-opacity': ['case', ['==', ['get', 'dim'], true], 0.3, 1] } }, firstLabel);
     m.addLayer({ id: 'lines-hit', type: 'line', source: 'lines', filter: ['==', ['get', 'hit'], true], paint: { 'line-color': '#ff4d4d', 'line-width': w(2.4, 4.4, 8), 'line-dasharray': [0.8, 1.4] } }, firstLabel);
-    m.addLayer({ id: 'ghost', type: 'line', source: 'ghost', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['get', 'bad'], '#ff4d4d', ['get', 'fresh'], ACCENT, col], 'line-width': w(2.4, 4.4, 7), 'line-dasharray': [1.4, 1.1] } });
+    m.addLayer({ id: 'ghost', type: 'line', source: 'ghost', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'bad'], true], '#ff4d4d', ['==', ['get', 'fresh'], true], ACCENT, col], 'line-width': w(2.4, 4.4, 7), 'line-dasharray': [1.4, 1.1] } });
 
     m.addLayer({ id: 'spots', type: 'circle', source: 'spots', minzoom: 12.2, layout: { visibility: 'none' }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 1.8, 16, 6], 'circle-color': ['case', ['get', 'tram'], '#3ddbc1', '#8ea3b8'], 'circle-stroke-color': '#0a0f16', 'circle-stroke-width': 1, 'circle-opacity': 0.9 } });
     const paxR: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 5, ['interpolate', ['linear'], ['sqrt', ['get', 'pax']], 0, 0.8, 100, 1.6, 350, 4.5], 10, ['interpolate', ['linear'], ['sqrt', ['get', 'pax']], 0, 2.6, 100, 4.5, 350, 9], 15, 9];
@@ -184,6 +192,10 @@ export class GameMap {
       return best;
     };
     const touch = matchMedia('(pointer: coarse)').matches;
+    // the style names a few icons that its own set lacks
+    m.on('styleimagemissing', (e) => {
+      if (!m.hasImage(e.id)) m.addImage(e.id, { width: 1, height: 1, data: new Uint8Array(4) });
+    });
     m.on('click', (e) => {
       const d = game.draft;
       const r = touch ? 18 : 10;
@@ -200,7 +212,7 @@ export class GameMap {
         }
         const near = m.getZoom() > 12 ? at(e, ['stops', 'spots'], r) : null;
         const [lon, lat] = near?.geometry.type === 'Point' ? (near.geometry.coordinates as LngLat) : [e.lngLat.lng, e.lngLat.lat];
-        if (m.getZoom() < 10.5) return void m.flyTo({ center: e.lngLat, zoom: 13.2, padding: this.padding() });
+        if (m.getZoom() < 10.5) return void m.flyTo({ center: e.lngLat, zoom: 13.2, offset: this.offset() });
         void game.addStreetStop(lat, lon);
         return;
       }
@@ -262,7 +274,7 @@ export class GameMap {
     vis('airports', !d || d.mode === 'plane');
     vis('airport-names', !d || d.mode === 'plane');
     vis('heat', game.heat || !!street);
-    m.setPaintProperty('lines', 'line-opacity', d ? 0.35 : ['case', ['get', 'dim'], 0.3, 1]);
+    m.setPaintProperty('lines', 'line-opacity', d ? 0.35 : ['case', ['==', ['get', 'dim'], true], 0.3, 1]);
     void this.city();
   }
 
@@ -405,6 +417,6 @@ export class GameMap {
       f.push(point(p, { id, icon: `${v.mode}${line.color}`, rot, mode: v.mode, load: v.cap ? load / v.cap : 0, name: `${line.name} · ${n}` }));
     }
     this.set('veh', f);
-    if (at && !this.map.isMoving()) this.map.easeTo({ center: at, duration: 200, easing: (x) => x, padding: this.padding() });
+    if (at && !this.map.isMoving()) this.map.easeTo({ center: at, duration: 200, easing: (x) => x, offset: this.offset() });
   }
 }

@@ -9,11 +9,12 @@
   const last = Array.from({ length: 21 }, (_, i) => 840 + i * 30);
 </script>
 
+<p class="small soft">{t('line.departs')}</p>
 <div class="grid">
   {#each ['peak', 'day', 'eve'] as const as k}
     <label class="field"><span>{t(`line.${k}`)}</span>
       <select value={String(plan[k])} onchange={(e) => set(k, e.currentTarget.value)}>
-        {#each H.includes(plan[k]) ? H : [plan[k], ...H] as h}<option value={String(h)}>{t('line.every', { x: dur(h) })}</option>{/each}
+        {#each H.includes(plan[k]) ? H : [plan[k], ...H] as h}<option value={String(h)}>{dur(h)}</option>{/each}
       </select></label>
   {/each}
 </div>
