@@ -125,8 +125,11 @@ export class GameMap {
     for (const p of pts) b.extend(p);
     this.map.fitBounds(b, { padding: this.padding(), maxZoom: 14.5, duration: 1200 });
   }
+  /** the middle of what the player sees, next to or above the open panel */
   center(): LngLat {
-    const c = this.map.getCenter();
+    const el = this.map.getContainer();
+    const [x, y] = this.offset();
+    const c = this.map.unproject([el.clientWidth / 2 + x, el.clientHeight / 2 + y]);
     return [c.lng, c.lat];
   }
 

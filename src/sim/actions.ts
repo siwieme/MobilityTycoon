@@ -342,6 +342,8 @@ export class Actions {
       let i = mid + 1;
       while (i < list.length && test(i)) i++;
       if (i === mid + 1) for (i = mid - 1; i >= 0 && test(i); ) i--;
+      // nothing that earns money nearby: a much busier or much thinner timetable may still work
+      if (bw < 0) for (i = 0; i < list.length; i++) test(i);
       return best;
     });
   }

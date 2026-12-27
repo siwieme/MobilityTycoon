@@ -123,7 +123,8 @@ export class Streets {
           const py = ay + dy * t;
           const km = Math.hypot(px - x * kx, py - y) * 111.2;
           if (km > maxKm || (best && km >= best.km)) continue;
-          const street = this.adj[a].find((e) => e.to === b)?.street ?? true;
+          // rails in the street itself share its points: then it counts as track
+          const street = !this.adj[a].some((e) => e.to === b && !e.street);
           if (tramOnly && street) continue;
           best = { a, b, x: px / kx, y: py, km, street };
         }

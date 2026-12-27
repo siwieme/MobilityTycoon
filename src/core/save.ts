@@ -2,6 +2,8 @@ import type { GameState } from './types';
 
 /** Saves live in the browser's IndexedDB. 'auto' is written while playing, m1–m5 by hand. */
 export const AUTO = 'auto';
+/** the game that was running before another one was started or opened */
+export const PREV = 'prev';
 export const SLOTS = ['m1', 'm2', 'm3', 'm4', 'm5'];
 export interface SaveMeta {
   key: string;
@@ -48,6 +50,11 @@ export async function save(key: string, s: GameState) {
   });
 }
 export const load = (key: string) => tx<GameState>('readonly', (t) => t.objectStore('state').get(key) as IDBRequest<GameState>);
+/** Another game is about to take over the automatic save: keep the running one, if anything was built in it. */
+export async function keepRunning() {
+  const s = await load(AUTO);
+  if (s?.lines.length) await save(PREV, s);
+}
 export async function list(): Promise<SaveMeta[]> {
   const l = (await tx<SaveMeta[]>('readonly', (t) => t.objectStore('meta').getAll() as IDBRequest<SaveMeta[]>)) ?? [];
   return l.sort((a, b) => b.savedAt - a.savedAt);

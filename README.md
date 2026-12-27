@@ -21,6 +21,16 @@ npm run dev
 
 `npm test` runs the simulation and data checks, `npm run build` makes the installable web app in `dist/`.
 
+| Command | What |
+|---|---|
+| `LIVE=1 npx vitest run tests/live.test.ts` | asks every live source for real and checks that it can be read |
+| `LIVE=1 npx vitest run tests/suggest.test.ts` | reads the real map and checks that the suggested bus line earns money in every starting city |
+| `BALANCE_OUT=folder npx vitest run tests/balance.test.ts` | also writes how fast first lines pay back |
+
+### Live reports
+
+Most sources can be read by the browser directly. NS, NDW, DGT, Bison Futé and airport reports (METAR) cannot, so they go through the small helper in `worker/`. The dev server has it built in. For a published game, deploy `worker/` and build with `VITE_FEED_PROXY=<its address>`. Without the helper, or when a source is down, the game simulates disruptions there instead.
+
 ## Layout
 
 | Folder | What |

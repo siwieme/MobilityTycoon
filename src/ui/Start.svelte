@@ -4,7 +4,7 @@
   import { DIFFS, newGame } from '../core/state';
   import type { Difficulty } from '../core/types';
   import { COUNTRIES, LINE_COLORS } from '../core/config';
-  import { AUTO, list, load, parseFile, remove, type SaveMeta } from '../core/save';
+  import { AUTO, PREV, keepRunning, list, load, parseFile, remove, type SaveMeta } from '../core/save';
   import Icon from './Icon.svelte';
 
   let step = $state<'home' | 'new'>('home');
@@ -39,7 +39,10 @@
     busy = true;
     try {
       const s = await load(key);
-      if (s) await game.start(s);
+      if (s) {
+        if (key !== AUTO) await keepRunning();
+        await game.start(s);
+      }
     } finally {
       busy = false;
     }
@@ -50,6 +53,7 @@
       return;
     }
     busy = true;
+    await keepRunning().catch(() => {});
     const d = diff === 'custom' ? { ...custom } : DIFFS[diff];
     await game.start(newGame({ mode, name: name.trim() || t('menu.companyDefault'), color, cc: home[1], city: home[0], lat: home[2], lon: home[3], diff: $state.snapshot(d) as Difficulty, rich: mode === 'free' && rich }));
     game.tutorial = localStorage.getItem('ttbp-tut') ? 0 : 1;
@@ -59,7 +63,9 @@
     const f = (e.target as HTMLInputElement).files?.[0];
     if (!f) return;
     try {
-      await game.start(parseFile(await f.text()));
+      const s = parseFile(await f.text());
+      await keepRunning().catch(() => {});
+      await game.start(s);
     } catch {
       err = t('err.badfile');
     }
@@ -87,7 +93,7 @@
           <h3 class="gap">{t('menu.load')}</h3>
           {#each saves.filter((s) => s.key !== AUTO) as s (s.key)}
             <div class="row">
-              <button class="item grow" onclick={() => go(s.key)}><i class="dot" style:background={s.color}></i><span class="grow"><b>{s.company}</b><br /><span class="small soft">{date(s.min)}, {money(s.cash)}</span></span></button>
+              <button class="item grow" onclick={() => go(s.key)}><i class="dot" style:background={s.color}></i><span class="grow"><b>{s.company}</b><br /><span class="small soft">{s.key === PREV ? `${t('menu.previous')}, ` : ''}{date(s.min)}, {money(s.cash)}</span></span></button>
               <button class="btn sm ghost" onclick={async () => { if (sure !== s.key) { sure = s.key; return; } await remove(s.key); saves = await list(); }}>{sure === s.key ? t('menu.sure') : '×'}</button>
             </div>
           {/each}
@@ -157,6 +163,6 @@
   .hits { display: flex; flex-direction: column; border-radius: 8px; overflow: hidden; background: var(--raise); }
   .hits button { display: flex; justify-content: space-between; gap: 10px; padding: 9px 12px; } .hits button:hover { background: var(--raise2); }
   .ideas { gap: 6px; }
-  .foot { position: sticky; bottom: 0; padding: 10px 0; }
-  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; gap: 18px; } .scrim { background: #0b1118ee; } }
+  .foot { position: sticky; bottom: calc(-1 * clamp(16px, 5vh, 60px)); padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(#0b111800, #0b1118 14px); }
+  @media (max-width: 760px) { .new .lang { position: static; } .cols { grid-template-columns: 1fr; gap: 18px; } .scrim { background: #0b1118ee; } }
 </style>

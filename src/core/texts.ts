@@ -7,6 +7,7 @@ export const TEXTS: Record<string, [string, string]> = {
   'menu.continue': ['Continue', 'Verder spelen'],
   'menu.new': ['New game', 'Nieuw spel'],
   'menu.load': ['Saved games', 'Bewaarde spellen'],
+  'menu.previous': ['Previous game', 'Vorig spel'],
   'menu.import': ['Open a save file', 'Bestand openen'],
   'menu.career': ['Career', 'Carrière'],
   'menu.careerText': ['Start with one city and grow into a European group. Goals, contracts and licences show the way.', 'Begin met één stad en groei uit tot een Europese groep. Doelen, contracten en licenties wijzen de weg.'],

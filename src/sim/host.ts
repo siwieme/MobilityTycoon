@@ -111,6 +111,8 @@ function alerts() {
   for (const id of sim!.dis.fresh.splice(0)) {
     const pause = sim!.s.autoPause;
     if (pause) speed = 0;
+    // the page needs the disruption itself, also when the clock has just stopped
+    dirty = true;
     post({ ev: 'alert', data: { id, pause } });
   }
 }
@@ -138,6 +140,7 @@ const api = {
   },
   speed(x: number) {
     speed = x;
+    dirty = true;
     if (sim) sim.dis.direct = x > 0 && x < 0.1;
   },
   save: () => sim!.save(),

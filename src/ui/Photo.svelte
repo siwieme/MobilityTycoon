@@ -4,12 +4,14 @@
   import type { VehicleType } from '../core/types';
   import Vehicle from './Vehicle.svelte';
   let { type }: { type: VehicleType } = $props();
+  /** offline, a photo that was never seen before is missing: show the drawing */
+  let missing = $state<string | null>(null);
   const c = $derived(game.credits.find((x) => x.id === type.id));
 </script>
 
-{#if type.photo}
+{#if type.photo && missing !== type.id}
   <figure>
-    <img src="{import.meta.env.BASE_URL}img/photos/{type.id}.jpg" alt={type.name} loading="lazy" />
+    <img src="{import.meta.env.BASE_URL}img/photos/{type.id}.jpg" alt={type.name} loading="lazy" onerror={() => (missing = type.id)} />
     {#if c}<figcaption><a href={c.page} target="_blank" rel="noopener">{t('shop.photo', { by: c.by, lic: c.lic })}</a></figcaption>{/if}
   </figure>
 {:else}

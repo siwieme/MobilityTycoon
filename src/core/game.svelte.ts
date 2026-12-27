@@ -1,7 +1,7 @@
-import { decodeLine } from './geo';
+import { decodeLine, haversineKm } from './geo';
 import type { DisruptionInfo, HostEvent, LineView, NetView, Slim, Tick } from './protocol';
 import { AUTO, save } from './save';
-import type { Airport, GameData, GameState, LngLat, Mode, RailNode, VehicleType } from './types';
+import type { Airport, CityStop, GameData, GameState, LngLat, Mode, RailNode, RoadLeg, VehicleType } from './types';
 import type { Api } from '../sim/host';
 import type { Draft, Forecast, Quote } from '../sim/actions';
 import { DEFAULT_PLAN } from '../sim/schedule';
@@ -316,19 +316,42 @@ class Game {
     }
     await this.refreshDraft();
   }
+  /** centre of the largest city around a point */
+  private middle([lon, lat]: LngLat): LngLat | null {
+    const c = this.data.cities.filter((x) => Math.abs(x[2] - lat) < 0.1 && haversineKm(x[2], x[3], lat, lon) < 7).sort((a, b) => b[4] - a[4])[0];
+    return c ? [c[3], c[2]] : null;
+  }
   async suggestLine(at?: LngLat) {
     const d = this.draft;
     if (!d || (d.mode !== 'bus' && d.mode !== 'tram')) return;
     this.busy++;
     try {
-      const [lon, lat] = at ?? [this.s.company.lon, this.s.company.lat];
-      const r = await this.call('suggest', lat, lon, d.mode);
+      const home: LngLat = [this.s.company.lon, this.s.company.lat];
+      const here = at ?? home;
+      const mode = d.mode;
+      const put = async (r: { stops: CityStop[]; road: RoadLeg[] }) => {
+        d.newStops = r.stops;
+        d.stops = r.stops.map((x) => x.id);
+        d.road = r.road;
+        await this.refreshDraft();
+        return this.forecast?.ok ? this.forecast.profit : -Infinity;
+      };
+      let r = await this.call('suggest', here[1], here[0], mode);
       if (this.draft !== d) return;
-      d.newStops = r.stops;
-      d.stops = r.stops.map((x) => x.id);
-      d.road = r.road;
+      const earns = await put(r);
+      if (this.draft !== d) return;
+      // a line that would lose money: see whether one through the middle of the city does better
+      const mid = this.middle(here);
+      if (earns <= 0 && mid && haversineKm(mid[1], mid[0], here[1], here[0]) > 0.4) {
+        const other = await this.call('suggest', mid[1], mid[0], mode).catch(() => null);
+        if (this.draft !== d) return;
+        if (other) {
+          if ((await put(other)) > earns) r = other;
+          else if (this.draft === d) await put(r);
+          if (this.draft !== d) return;
+        }
+      }
       this.fit(r.stops.map((x): LngLat => [x.lon, x.lat]));
-      await this.refreshDraft();
     } catch {
       this.toast(t('err.map'), 'bad');
     } finally {
