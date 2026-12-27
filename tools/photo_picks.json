@@ -1,0 +1,6 @@
+{
+ "am62": 0, "am96": 1, "am08": 4, "m7set": 0, "i11set": 0, "ns_icm": 0, "ns_virm": 0, "ns_sng": 5, "ns_icng": 1,
+ "cfl_2200": 2, "cfl_kiss": 5, "db_425": 4, "lint41": 3, "db_445": 5, "db_ic2": 1, "db_icet": 3, "db_ice3m": 3, "db_ice4": 4,
+ "sncf_x73500": 4, "sncf_2nng": 0, "sncf_regiolis": 5, "sncf_regio2n": 4, "sncf_ouigo": 2, "sncf_2n2": 5, "eu_pbka": 0, "eu_e320": 1,
+ "obb_talent": 2, "obb_cityjet": 5, "obb_railjet": 1, "sbb_flirt": 2, "sbb_kiss": 5, "sbb_astoro": 3, "re_civia": 5, "re_449": 3
+}
