@@ -1,5 +1,5 @@
 import { Cities, type RoadMode } from '../city/city';
-import type { HostEvent, LegView, LineView, NetView, PlaceInfo, Slim, VehView } from '../core/protocol';
+import type { HostEvent, LegView, LineView, NetView, PlaceInfo, Slim, VehView, LiveArea } from '../core/protocol';
 import { nextId } from '../core/state';
 import type { GameData, GameState, LngLat, Weather } from '../core/types';
 import { Actions, type Draft } from './actions';
@@ -24,6 +24,8 @@ let netSent = '';
 let stateAt = 0;
 let saveAt = 0;
 let dirty = true;
+/** something changed since the last automatic save */
+let unsaved = false;
 const PH = { wait: 0, stop: 1, move: 2, hold: 3 } as const;
 
 const railView = (p: RailPath): LegView['rail'] => {
@@ -97,9 +99,12 @@ function loop() {
     stateAt = now;
     sendState();
   }
-  if (now - saveAt > 30_000) {
+  if (speed > 0) unsaved = true;
+  // every half minute while running, and soon after a change while paused
+  if (unsaved && now - saveAt > (speed > 0 ? 30_000 : 1500)) {
     saveAt = now;
-    if (speed > 0) post({ ev: 'save', data: sim.save() });
+    unsaved = false;
+    post({ ev: 'save', data: sim.save() });
   }
 }
 function alerts() {
@@ -133,6 +138,7 @@ const api = {
   },
   speed(x: number) {
     speed = x;
+    if (sim) sim.dis.direct = x > 0 && x < 0.1;
   },
   save: () => sim!.save(),
   set(p: Partial<Pick<GameState, 'autoPause' | 'live'>>) {
@@ -290,6 +296,24 @@ const api = {
   suggest: (lat: number, lon: number, mode: 'bus' | 'tram') => cities.suggest(lat, lon, mode, sim!.s.stops, () => nextId(sim!.s, 's')),
 
   // -------- live data
+  /** Where live reports would matter: around our street lines, on our railways, at our airports. */
+  area(): LiveArea {
+    const w = sim!.world;
+    const rail = new Set<string>();
+    const boxes: LiveArea['boxes'] = [];
+    for (const rt of sim!.net.rts.values()) {
+      if (rt.mode === 'plane') continue;
+      const ps = rt.line.stops.map((x) => w.place(x));
+      if (rt.mode === 'train') {
+        for (const p of ps) rail.add(p.cc);
+        continue;
+      }
+      const la = ps.map((p) => p.lat);
+      const lo = ps.map((p) => p.lon);
+      boxes.push({ mode: rt.mode, cc: [...new Set(ps.map((p) => p.cc))], box: [Math.min(...lo) - 0.01, Math.min(...la) - 0.01, Math.max(...lo) + 0.01, Math.max(...la) + 0.01] });
+    }
+    return { rail: [...rail], boxes, airports: sim!.dis.airports() };
+  },
   live: (e: LiveEvent[]) => sim?.dis.offer(e),
   weather: (w: Record<string, Weather>) => sim?.dis.setWeather(w),
   /** for the tutorial and testing: make something happen now */
@@ -301,7 +325,7 @@ const api = {
   },
 };
 export type Api = typeof api;
-const passive = new Set<string>(['between', 'quote', 'forecast', 'recommend', 'tune', 'expect', 'draft', 'railLegs', 'company', 'resale', 'disruption', 'place', 'spots', 'density', 'works', 'leg', 'save', 'init']);
+const passive = new Set<string>(['area', 'between', 'quote', 'forecast', 'recommend', 'tune', 'expect', 'draft', 'railLegs', 'company', 'resale', 'disruption', 'place', 'spots', 'density', 'works', 'leg', 'save', 'init']);
 
 self.onmessage = async (e: MessageEvent<{ id: number; fn: keyof Api; args: unknown[] }>) => {
   const { id, fn, args } = e.data;
@@ -310,6 +334,7 @@ self.onmessage = async (e: MessageEvent<{ id: number; fn: keyof Api; args: unkno
     const value = await (api[fn] as (...a: unknown[]) => unknown)(...args);
     if (!passive.has(fn) && sim) {
       dirty = true;
+      unsaved = true;
       sendNet();
       sendState();
     }

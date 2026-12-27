@@ -66,3 +66,11 @@ export interface DisruptionInfo {
   lines: { line: string; name: string; mode: Mode; color: string; options: Option[]; answer?: string }[];
 }
 export type Expect = Omit<Forecast, 'others'>;
+
+export interface LiveArea {
+  /** countries our trains run in */
+  rail: string[];
+  /** around each street line: [west, south, east, north] */
+  boxes: { mode: Mode; cc: string[]; box: [number, number, number, number] }[];
+  airports: string[];
+}

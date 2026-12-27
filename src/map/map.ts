@@ -87,6 +87,7 @@ export class GameMap {
     this.events();
     game.flyTo = (at, z) => map.flyTo({ center: at, zoom: z ?? Math.max(map.getZoom(), 12), duration: 1400, offset: this.offset() });
     game.fit = (pts) => this.fit(pts);
+    game.reveal = (pts) => this.reveal(pts);
     const frame = (now: number) => {
       this.raf = requestAnimationFrame(frame);
       // fewer updates when there is a lot to move
@@ -109,6 +110,14 @@ export class GameMap {
   private offset(): [number, number] {
     const p = this.padding();
     return [(p.left - p.right) / 2, (p.top - p.bottom) / 2];
+  }
+  private reveal(pts: LngLat[]) {
+    const pad = this.padding();
+    const c = this.map.getContainer();
+    const xy = pts.map((p) => this.map.project(p));
+    const inside = xy.every((p) => p.x > pad.left - 20 && p.x < c.clientWidth - pad.right + 20 && p.y > pad.top - 20 && p.y < c.clientHeight - pad.bottom + 20);
+    const size = Math.max(Math.max(...xy.map((p) => p.x)) - Math.min(...xy.map((p) => p.x)), Math.max(...xy.map((p) => p.y)) - Math.min(...xy.map((p) => p.y)));
+    if (!inside || size < 110) this.fit(pts);
   }
   fit(pts: LngLat[]) {
     if (!pts.length || !this.map) return;

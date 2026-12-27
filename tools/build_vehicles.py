@@ -11,6 +11,7 @@ photo_picks.json maps a vehicle id to the number of the candidate found by photo
 """
 import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def photo(vid, c, y=0.5):
     src = FULL / f"{vid}.jpg"
     mark = FULL / f"{vid}.txt"
     if not src.exists() or not mark.exists() or mark.read_text() != c["title"]:
-        b = photo_search.get(c["thumb"].replace("/480px-", "/1280px-"), True)
+        b = photo_search.get(re.sub(r"/\d+px-", "/1280px-", c["thumb"].split("?")[0]), True)
         if not b:
             print("photo failed:", vid)
             return False

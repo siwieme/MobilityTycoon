@@ -17,11 +17,11 @@ def train(id, name, op, cc, year, price, cap, vmax, volts, comfort, rel, maint, 
 TRAINS = [
     # Belgium
     train("am62", "MR 62–79 (Classic)", "NMBS/SNCB", "BE", 1962, 650_000, 178, 140, [3], 1, .86, 380, 2.4, "SNCB AM 62 klassiek motorstel", [S + "AM66_M2_B", S + "AM66_M1_B"], cars=2),
-    train("am80", "MR 80 Break", "NMBS/SNCB", "BE", 1981, 1_600_000, 270, 160, [3], 2, .90, 520, 3.0, "NMBS MR80 Break", [S + "AM80_ABDx_Mem3", S + "AM80_B_Mem3", S + "AM80_Bx_Mem3"]),
+    train("am80", "MR 80 Break", "NMBS/SNCB", "BE", 1981, 1_600_000, 270, 160, [3], 2, .90, 520, 3.0, "SNCB AM80 Break train station", [S + "AM80_ABDx_Mem3", S + "AM80_B_Mem3", S + "AM80_Bx_Mem3"]),
     train("am96", "MR 96", "NMBS/SNCB", "BE", 1996, 3_400_000, 250, 160, [3, 25], 3, .92, 560, 3.1, "SNCB AM 96", [S + "AM96_AX", S + "AM96_BBic", S + "AM96_BX"]),
     train("am08", "MR 08 Desiro ML", "NMBS/SNCB", "BE", 2011, 6_200_000, 280, 160, [3, 25], 3, .95, 480, 2.6, "SNCB AM08 Desiro ML", [S + "AM08_a", S + "AM08_0_b", S + "AM08_0_c"]),
-    train("mw41", "MW 41", "NMBS/SNCB", "BE", 2000, 1_900_000, 150, 120, [], 2, .91, 420, 3.2, "SNCB class 41 railcar", [S + "MW41_AB", S + "MW41_B"], power="diesel", cars=2),
-    train("m6set", "HLE 18 + 6× M6", "NMBS/SNCB", "BE", 2011, 15_500_000, 780, 160, [3, 25], 3, .93, 1500, 6.6, "NMBS M6 dubbeldek HLE 18", ["SNCB/LE/SNCB_HLE18II", V + "M6_RG_A", V + "M6_RG_B", V + "M6_RG_B", V + "M6_RG_B", V + "M6_RG_B", V + "M6_RG_Bx"], cars=7),
+    train("mw41", "MW 41", "NMBS/SNCB", "BE", 2000, 1_900_000, 150, 120, [], 2, .91, 420, 3.2, "SNCB MW41 autorail gare", [S + "MW41_AB", S + "MW41_B"], power="diesel", cars=2),
+    train("m6set", "HLE 18 + 6× M6", "NMBS/SNCB", "BE", 2011, 15_500_000, 780, 160, [3, 25], 3, .93, 1500, 6.6, "SNCB voiture M6 train", ["SNCB/LE/SNCB_HLE18II", V + "M6_RG_A", V + "M6_RG_B", V + "M6_RG_B", V + "M6_RG_B", V + "M6_RG_B", V + "M6_RG_Bx"], cars=7),
     train("m7set", "HLE 18 + 6× M7", "NMBS/SNCB", "BE", 2019, 21_500_000, 840, 200, [3, 25], 4, .95, 1500, 6.8, "NMBS M7", ["SNCB/LE/SNCB_HLE18II", V + "M7_AB", V + "M7_B", V + "M7_B", V + "M7_B", V + "M7_B", V + "M7_BDx"], cars=7),
     train("i11set", "HLE 18 + 8× I11", "NMBS/SNCB", "BE", 1997, 11_000_000, 640, 200, [3, 25], 4, .92, 1350, 6.2, "SNCB I11", ["SNCB/LE/SNCB_HLE18II", V + "I11_A", V + "I11_B", V + "I11_B", V + "I11_B", V + "I11_B", V + "I11_BDx"], cars=8),
     # Netherlands
@@ -61,13 +61,13 @@ TRAINS = [
     # Spain and Portugal
     train("re_civia", "Civia 465", "Renfe", "ES", 2003, 4_600_000, 277, 120, [3], 2, .93, 460, 2.9, "Renfe Civia 465 Cercanías", gauge=1668, cars=5, body="#f4f4f4", accent="#d4007a"),
     train("re_449", "Serie 449 Media Distancia", "Renfe", "ES", 2009, 6_700_000, 263, 160, [3], 3, .93, 520, 3.1, "Renfe 449 Media Distancia", gauge=1668, cars=5, body="#f4f4f4", accent="#e35205"),
-    train("re_598", "Serie 598", "Renfe", "ES", 2004, 3_400_000, 188, 160, [], 3, .91, 520, 3.7, "Renfe 598", power="diesel", gauge=1668, cars=3, body="#f4f4f4", accent="#e35205"),
+    train("re_598", "Serie 598", "Renfe", "ES", 2004, 3_400_000, 188, 160, [], 3, .91, 520, 3.7, "Renfe serie 598 automotor", power="diesel", gauge=1668, cars=3, body="#f4f4f4", accent="#e35205"),
     train("re_120", "Alvia S-120 (gauge-changing)", "Renfe", "ES", 2005, 17_500_000, 237, 250, [3, 25], 4, .90, 1100, 5.0, "Renfe Alvia 120", gauge=0, cars=4, body="#f4f4f4", accent="#7a1f5c"),
     train("re_103", "AVE S-103 (Velaro E)", "Renfe", "ES", 2007, 29_500_000, 404, 310, [25], 5, .96, 1350, 6.2, "AVE S-103 Renfe", cars=8, body="#f4f4f4", accent="#7a1f5c"),
     train("cp_2240", "UTE 2240", "CP", "PT", 2003, 1_900_000, 264, 120, [25], 2, .90, 430, 2.8, "CP UTE 2240", gauge=1668, cars=3, body="#f3d21b", accent="#0b7a3b"),
     train("cp_4000", "Alfa Pendular", "CP", "PT", 1999, 10_500_000, 299, 220, [25], 4, .91, 980, 4.8, "CP Alfa Pendular 4000", gauge=1668, cars=6, body="#e8ecf2", accent="#0b7a3b"),
     # United Kingdom
-    train("uk_156", "Class 156 Super Sprinter", "Northern", "GB", 1987, 900_000, 146, 120, [], 1, .89, 380, 2.8, "Northern Class 156", power="diesel", cars=2, body="#e8ecf2", accent="#262262"),
+    train("uk_156", "Class 156 Super Sprinter", "Northern", "GB", 1987, 900_000, 146, 120, [], 1, .89, 380, 2.8, "Class 156 Northern Rail station", power="diesel", cars=2, body="#e8ecf2", accent="#262262"),
     train("uk_377", "Class 377 Electrostar", "Southern", "GB", 2001, 5_400_000, 241, 160, [.75, 25], 3, .94, 480, 2.8, "Southern Class 377 Electrostar", cars=4, body="#e8f0e0", accent="#0a5b3a"),
     train("uk_800", "Class 802 IET", "GWR", "GB", 2017, 15_800_000, 326, 200, [25], 4, .93, 900, 4.6, "GWR Class 802", power="bimode", cars=5, body="#0a493e", accent="#fff"),
 ]
@@ -89,16 +89,16 @@ TRAMS = [
     road("tram", "citadis402", "Citadis 402", "Alstom", 2001, 2_700_000, 285, 70, 3, .94, 210, 2.9, "Citadis 402 Bordeaux tram", "electric", ["Urbains/Bordeaux_Citadis402"], 44),
     road("tram", "ulf", "ULF", "Siemens/SGP", 1995, 1_500_000, 207, 70, 3, .90, 200, 2.6, "Wien ULF Straßenbahn", "electric", (), 35),
     road("tram", "variobahn", "Variobahn", "Stadler", 1996, 1_700_000, 221, 70, 3, .92, 180, 2.4, "Stadler Variobahn München", "electric", (), 34),
-    road("tram", "flexity_be", "Flexity Berlin", "Bombardier", 2008, 2_900_000, 245, 70, 4, .95, 190, 2.6, "Flexity Berlin BVG Straßenbahn", "electric", (), 40),
+    road("tram", "flexity_be", "Flexity Berlin", "Bombardier", 2008, 2_900_000, 245, 70, 4, .95, 190, 2.6, "Berlin tram Flexity F8E", "electric", (), 40),
     road("tram", "flexity2", "Flexity 2", "Bombardier", 2011, 2_700_000, 260, 70, 4, .95, 190, 2.7, "Flexity 2 tram Gent", "electric", (), 43),
     road("tram", "basel_flexity", "Flexity 2 Basel", "Bombardier", 2014, 2_800_000, 256, 70, 4, .96, 190, 2.7, "Basel Flexity 2 BVB", "electric", ["Urbains/CH/Basel_Flexity2_7V"], 43),
     road("tram", "t3000", "Flexity T3000", "Bombardier", 2005, 2_200_000, 184, 70, 3, .93, 160, 2.3, "Brussels tram 3000", "electric", (), 32),
     road("tram", "avenio", "Avenio", "Siemens", 2015, 2_600_000, 238, 80, 4, .95, 180, 2.5, "HTM Avenio tram Den Haag", "electric", ["Urbains/DenHaag_Avenio_Rnet"], 35),
-    road("tram", "urbos3", "Urbos 3", "CAF", 2011, 2_300_000, 218, 70, 3, .93, 170, 2.4, "CAF Urbos 3 Zaragoza tranvía", "electric", (), 33),
+    road("tram", "urbos3", "Urbos 3", "CAF", 2011, 2_300_000, 218, 70, 3, .93, 170, 2.4, "tranvía de Zaragoza Urbos", "electric", (), 33),
     road("tram", "tramlink", "Tramlink", "Stadler", 2016, 2_600_000, 245, 80, 4, .95, 180, 2.5, "Stadler Tramlink", "electric", (), 42),
     road("tram", "cr4000", "CR4000 Croydon", "Bombardier", 1998, 1_500_000, 208, 80, 2, .91, 160, 2.4, "Croydon Tramlink CR4000", "electric", (), 30),
     road("tram", "m5000", "M5000 Manchester", "Bombardier", 2009, 2_300_000, 206, 80, 3, .94, 170, 2.4, "Manchester Metrolink M5000", "electric", (), 28),
-    road("tram", "tng", "TNG", "Alstom", 2020, 3_300_000, 264, 70, 4, .94, 200, 2.8, "MIVB STIB TNG tram", "electric", (), 43),
+    road("tram", "tng", "TNG", "Alstom", 2020, 3_300_000, 264, 70, 4, .94, 200, 2.8, "Tram Bruxelles TNG Alstom Citadis X05", "electric", (), 43),
 ]
 
 BUSES = [
@@ -112,7 +112,7 @@ BUSES = [
     road("bus", "volvo7900", "7900 Hybrid", "Volvo", 2011, 320_000, 95, 80, 3, .94, 34, .66, "Volvo 7900 Hybrid", "hybrid"),
     road("bus", "crossway", "Crossway", "Iveco", 2007, 175_000, 86, 100, 2, .94, 30, .78, "Iveco Crossway"),
     road("bus", "urbino12e", "Urbino 12 electric", "Solaris", 2019, 480_000, 85, 80, 4, .93, 24, .38, "Solaris Urbino 12 electric", "electric"),
-    road("bus", "ecitaro", "eCitaro", "Mercedes-Benz", 2018, 520_000, 88, 80, 4, .93, 24, .38, "Mercedes-Benz eCitaro", "electric"),
+    road("bus", "ecitaro", "eCitaro", "Mercedes-Benz", 2018, 520_000, 88, 80, 4, .93, 24, .38, "eCitaro Solobus", "electric"),
     road("bus", "ecitaro_g", "eCitaro G", "Mercedes-Benz", 2020, 690_000, 146, 80, 4, .93, 32, .52, "Mercedes-Benz eCitaro G", "electric", length=18),
     road("bus", "vdl_slfa", "Citea SLFA Electric", "VDL", 2016, 640_000, 140, 80, 4, .92, 32, .52, "VDL Citea SLFA Electric", "electric", length=18),
     road("bus", "byd_k9", "K9 / eBus-12", "BYD", 2015, 390_000, 80, 70, 3, .91, 24, .40, "BYD K9 bus Schiphol", "electric"),
@@ -124,7 +124,7 @@ BUSES = [
     road("coach", "tourismo", "Tourismo", "Mercedes-Benz", 2017, 270_000, 51, 100, 4, .96, 32, .72, "Mercedes-Benz Tourismo 2017 coach"),
     road("coach", "tourliner", "Tourliner", "Neoplan", 2016, 285_000, 50, 100, 4, .96, 32, .73, "Neoplan Tourliner"),
     road("coach", "irizar_i8", "i8", "Irizar", 2015, 340_000, 55, 100, 5, .95, 36, .78, "Irizar i8 coach"),
-    road("coach", "vh_tx", "TX27 Astronef", "Van Hool", 2013, 400_000, 72, 100, 4, .94, 42, .88, "Van Hool TX27 Astronef", length=14),
+    road("coach", "vh_tx", "TX27 Astronef", "Van Hool", 2013, 400_000, 72, 100, 4, .94, 42, .88, "Van Hool TX Astronef coach", length=14),
     road("coach", "setra531", "S 531 DT", "Setra", 2018, 490_000, 83, 100, 4, .96, 46, .92, "Setra S 531 DT", length=14),
     road("coach", "skyliner", "Skyliner", "Neoplan", 2010, 440_000, 80, 100, 4, .95, 46, .92, "Neoplan Skyliner Flixbus", length=14),
 ]

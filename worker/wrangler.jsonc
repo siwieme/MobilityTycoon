@@ -1,0 +1,6 @@
+{
+  // the live-feed helper; the game itself is a static site
+  "name": "transit-game-feeds",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01"
+}

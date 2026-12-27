@@ -24,6 +24,8 @@ export interface LiveEvent {
   text: string;
   /** places along the disruption, [lat, lon] */
   at: [number, number][];
+  /** for trains: pairs of stations, or single ones */
+  between?: string[][];
   closed: boolean;
   hours: number;
 }
@@ -349,19 +351,25 @@ export class Disruptions {
   hourly() {
     const s = this.s;
     this.weather();
-    this.importLive();
     const lines = [...this.sim.net.rts.values()].filter((r) => r.ok && r.have && !r.line.paused);
     if (!lines.length || s.min < 5 * 1440) return;
     const rng = this.sim.rng;
     const rate = (n: number) => (n ? (s.diff.incidents * (0.9 + 0.3 * Math.min(n, 20))) / 168 : 0);
-    const quiet = (k: 'trains' | 'roads') => s.live[k] === 'sim' || (s.live[k] === 'live' && s.min - s.liveHit[k] > 4 * 1440);
     const hour = (s.min / 60) % 24;
     // things go wrong while services are running
     const day = hour >= 5 && hour < 22 ? 1.35 : 0.1;
     const trains = lines.filter((r) => r.mode === 'train');
     const road = lines.filter(isRoad);
-    if (quiet('trains') && rng.next() < rate(trains.length) * day) this.simulate(trains);
-    if (quiet('roads') && rng.next() < rate(road.length) * day * 0.75) this.simulate(road);
+    // the difficulty decides how often; a real report goes first, and without one we invent something
+    const happen = (k: 'trains' | 'roads', on: LineRt[], chance: number) => {
+      if (s.live[k] === 'off' || !on.length) return;
+      const live = s.live[k] === 'live';
+      const now = rng.next() < chance;
+      if (live && (now || this.direct) && this.importLive(k)) return;
+      if (now) this.simulate(on);
+    };
+    happen('trains', trains, rate(trains.length) * day);
+    happen('roads', road, rate(road.length) * day * 0.75);
     // vehicles break down more often when they are unreliable
     if (s.live.trains !== 'off' && rng.next() < rate(lines.length) * day * 0.35) this.breakdown(lines);
   }
@@ -432,51 +440,77 @@ export class Disruptions {
     this.pending = events.filter((e) => !this.s.seenLive.includes(e.id));
   }
 
-  /** Bring in real events that touch the network, at most one per source per game hour. */
-  private importLive() {
+  /** At real-time speed the feeds are followed directly instead of at the pace of the difficulty. */
+  direct = false;
+
+  /** Bring in one real event that touches the network. */
+  private importLive(k: 'trains' | 'roads'): boolean {
     const s = this.s;
-    for (const k of ['trains', 'roads'] as const) {
-      if (s.live[k] !== 'live') continue;
-      for (const e of this.pending.filter((x) => x.src === k)) {
-        const d = this.fit(e);
-        if (!d) continue;
-        s.seenLive.push(e.id);
-        if (s.seenLive.length > 500) s.seenLive.shift();
-        this.pending.splice(this.pending.indexOf(e), 1);
-        s.liveHit[k] = s.min;
-        break;
-      }
+    const list = this.pending.filter((x) => x.src === k);
+    // start anywhere in the list, so it is not always the same street
+    const from = Math.floor(this.sim.rng.next() * list.length);
+    for (let i = 0; i < list.length; i++) {
+      const e = list[(from + i) % list.length];
+      if (!this.fit(e)) continue;
+      s.seenLive.push(e.id);
+      if (s.seenLive.length > 500) s.seenLive.shift();
+      this.pending.splice(this.pending.indexOf(e), 1);
+      s.liveHit[k] = s.min;
+      return true;
     }
+    return false;
+  }
+  /** One thing at a time: lines that already have trouble of this kind are left alone. */
+  private free(kind: 'rail' | 'road', line: string): boolean {
+    return !this.s.disruptions.some((d) => (kind === 'road' ? d.kind === 'road' : !!d.edges) && d.hits.some((h) => h.line === line));
   }
   private fit(e: LiveEvent): Disruption | null {
     const w = this.sim.world;
     const near = (la: number, lo: number, km: number) => e.at.some(([a, b]) => haversineKm(a, b, la, lo) < km);
-    const base = { src: 'live' as const, cause: 'live', text: e.text.slice(0, 300), closed: e.closed, lat: e.at[0][0], lon: e.at[0][1] };
+    const base = { src: 'live' as const, cause: 'live', text: e.text.slice(0, 300), closed: e.closed, lat: e.at[0]?.[0] ?? 0, lon: e.at[0]?.[1] ?? 0 };
     if (e.src === 'trains') {
       const N = w.data.rail.nodes;
       const edges = new Set<string>();
+      const hit = new Set<string>();
+      for (const b of e.between ?? []) {
+        if (b.length > 1) for (const q of w.path(b[0], b[1])?.edges ?? []) hit.add(w.edges[q].key);
+        else for (const ed of w.edges) if (N[ed.a].id === b[0] || N[ed.b].id === b[0]) hit.add(ed.key);
+      }
       for (const rt of this.sim.net.rts.values()) {
-        if (rt.mode !== 'train' || !rt.ok || !rt.have) continue;
+        if (rt.mode !== 'train' || !rt.ok || !rt.have || !this.free('rail', rt.line.id)) continue;
         for (const l of rt.legs)
           for (const q of l.path!.edges) {
             const ed = w.edges[q];
+            if (e.between) {
+              if (hit.has(ed.key)) edges.add(ed.key);
+              continue;
+            }
             const [a, b] = [N[ed.a], N[ed.b]];
             const both = near(a.lat, a.lon, 2.5) && near(b.lat, b.lon, 2.5);
             if (both || near((a.lat + b.lat) / 2, (a.lon + b.lon) / 2, Math.max(1.2, ed.km * 0.35)) || (e.at.length === 1 && near(a.lat, a.lon, 1.2))) edges.add(ed.key);
           }
       }
       if (!edges.size) return null;
-      return this.add({ ...base, kind: e.closed ? 'block' : 'slow', mult: e.closed ? 1 : 1.5, edges: [...edges].slice(0, 4), hits: [] }, e.hours);
+      if (e.between) {
+        const ed = w.edges.find((x) => edges.has(x.key))!;
+        const [a, b] = [N[ed.a], N[ed.b]];
+        Object.assign(base, { lat: (a.lat + b.lat) / 2, lon: (a.lon + b.lon) / 2 });
+      }
+      return this.add({ ...base, kind: e.closed ? 'block' : 'slow', mult: e.closed ? 1 : 1.5, edges: [...edges].slice(0, 8), hits: [] }, e.hours);
     }
     const hits: { line: string; leg: number }[] = [];
+    let spot: [number, number] | null = null;
     for (const rt of this.sim.net.rts.values()) {
-      if (!isRoad(rt) || !rt.ok || !rt.have) continue;
+      if (!isRoad(rt) || !rt.ok || !rt.have || !this.free('road', rt.line.id)) continue;
       rt.legs.forEach((_, i) => {
-        if (this.sim.roadPoints(rt.line, i).some(([lo, la]) => near(la, lo, rt.mode === 'coach' ? 0.25 : 0.06))) hits.push({ line: rt.line.id, leg: i });
+        const p = this.sim.roadPoints(rt.line, i).find(([lo, la]) => near(la, lo, rt.mode === 'coach' ? 0.25 : 0.06));
+        if (!p) return;
+        hits.push({ line: rt.line.id, leg: i });
+        spot ??= p;
       });
     }
-    if (!hits.length) return null;
-    return this.add({ ...base, kind: 'road', mult: e.closed ? 1 : 1.7, hits }, e.hours);
+    if (!hits.length || !spot) return null;
+    return this.add({ ...base, lat: spot[1], lon: spot[0], kind: 'road', mult: e.closed ? 1 : 1.7, hits }, e.hours);
   }
 
   // ---------------------------------------------------------------- weather

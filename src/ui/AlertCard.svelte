@@ -30,7 +30,7 @@
     const next = game.s.disruptions.find((x) => x.id !== id && x.hits.some((h) => !x.answer[h.line]));
     game.alert = todo === 0 && next ? next.id : null;
   }
-  const same = (o: Option) => (o.id === 'bus' ? t(`res.bus.${o.note ?? 'hired'}`) : t(`res.${o.id}.text`));
+  const same = (o: Option) => (o.id === 'bus' ? t(`res.bus.${o.note ?? 'hired'}`) : t(o.id === 'wait' && d && !d.closed && d.kind !== 'breakdown' ? 'res.wait.slow' : `res.${o.id}.text`));
 </script>
 
 {#if d && info}

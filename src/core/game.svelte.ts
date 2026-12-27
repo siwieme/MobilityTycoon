@@ -85,6 +85,8 @@ class Game {
   picking = $state<string[] | null>(null);
   flyTo: (at: LngLat, zoom?: number) => void = () => {};
   fit: (pts: LngLat[]) => void = () => {};
+  /** like fit, but leaves the map alone when all of it is already in good view */
+  reveal: (pts: LngLat[]) => void = () => {};
 
   private worker!: Worker;
   private seq = 1;
@@ -209,6 +211,8 @@ class Game {
   showLine(id: string) {
     this.lineId = id;
     this.panel = 'line';
+    const pts = this.line(id)?.stops.map((x) => this.pos(x)).filter((p): p is LngLat => !!p);
+    if (pts?.length) this.reveal(pts);
   }
   showPlace(id: string) {
     this.placeId = id;

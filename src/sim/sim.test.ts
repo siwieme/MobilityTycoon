@@ -181,8 +181,10 @@ describe('disruptions', () => {
   });
   it('live events hit the line they are on', () => {
     const { sim, act, s } = start({ live: { trains: 'live', weather: 'off', roads: 'off' } });
-    s.liveHit.trains = 1e9;
     act.openLine(draft('train', ['A', 'B', 'C'], 'emu3', 4));
+    s.diff.incidents = 0;
+    sim.dis.direct = true;
+    sim.advance(5 * DAY + 6 * 60); // nothing goes wrong on the first day
     sim.dis.offer([
       { id: 'far', src: 'trains', text: 'elsewhere', at: [[48, 2]], closed: true, hours: 3 },
       { id: 'x1', src: 'trains', text: 'between A and B', at: [[51.0, 3.7], [50.95, 4.0]], closed: true, hours: 3 },
@@ -190,6 +192,31 @@ describe('disruptions', () => {
     sim.advance(s.min + 61);
     expect(s.disruptions.filter((d) => d.src === 'live').map((d) => d.text)).toEqual(['between A and B']);
     expect(s.seenLive).toEqual(['x1']);
+  });
+  it('live events can name stations instead of places', () => {
+    const { sim, act, s } = start({ live: { trains: 'live', weather: 'off', roads: 'off' } });
+    act.openLine(draft('train', ['A', 'B', 'C'], 'emu3', 4));
+    s.diff.incidents = 0;
+    sim.dis.direct = true;
+    sim.advance(5 * DAY + 6 * 60); // nothing goes wrong on the first day
+    sim.dis.offer([{ id: 'n1', src: 'trains', text: 'B to C', at: [], between: [['B', 'C']], closed: true, hours: 3 }]);
+    sim.advance(s.min + 61);
+    const d = s.disruptions.find((x) => x.src === 'live')!;
+    expect(d.closed).toBe(true);
+    expect(d.lat).toBeGreaterThan(0);
+    expect(new Set(d.hits.map((h) => h.leg))).toEqual(new Set([1]));
+  });
+  it('a busy feed does not bury the player', () => {
+    const { sim, act, s } = start({ live: { trains: 'live', weather: 'off', roads: 'off' } });
+    act.openLine(draft('train', ['A', 'B', 'C'], 'emu3', 4));
+    sim.dis.offer(Array.from({ length: 300 }, (_, i) => ({ id: `n${i}`, src: 'trains' as const, text: 'x', at: [], between: [['A', 'B']], closed: i % 2 === 0, hours: 6 })));
+    let n = 0;
+    for (let i = 0; i < 30; i++) {
+      sim.advance(s.min + DAY);
+      n += sim.dis.fresh.splice(0).length;
+    }
+    expect(s.seenLive.length).toBeGreaterThan(1);
+    expect(n).toBeLessThan(20);
   });
   it('a broken vehicle can be replaced by a spare', () => {
     const { sim, act, s } = start();

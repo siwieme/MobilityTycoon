@@ -21,6 +21,11 @@
     if (work && picks.length === 2) void game.call('quoteProject', work, picks[0], picks[1]).then((x) => (quote = x), () => {});
     else quote = null;
   });
+  let note = $state<HTMLElement>();
+  $effect(() => {
+    void [work, picks.length, quote];
+    note?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
   function choose(w: Project['type']) {
     work = work === w ? null : w;
     game.picking = work ? [] : null;
@@ -51,7 +56,7 @@
     <button class="item" class:on={work === w} onclick={() => choose(w)}><span class="grow"><b>{t(`build.${w}`)}</b><br /><span class="small soft">{t(`build.${w}Text`)}</span></span></button>
   {/each}
   {#if work}
-    <div class="note">
+    <div class="note" bind:this={note}>
       {#if !picks.length}{t('build.pick1')}{:else}{picks.map((x) => game.name(x)).join(' – ')}{#if picks.length === 1}<br />{t('build.pick2')}{/if}{/if}
       {#if quote}
         {#if quote.ok}<br />{t('build.quote', { km: num(quote.km, 1), days: quote.days })}<div class="row acts"><button class="btn go sm" onclick={start}>{t('build.start', { x: money(quote.cost) })}</button><button class="btn sm" onclick={() => (game.picking = [])}>{t('editor.cancel')}</button></div>

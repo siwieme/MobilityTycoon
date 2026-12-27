@@ -364,6 +364,7 @@ export const TEXTS: Record<string, [string, string]> = {
   'cause.live': ['Reported disruption', 'Gemelde storing'],
   'res.wait': ['Wait it out', 'Afwachten'],
   'res.wait.text': ['Vehicles stop until it is over', 'Voertuigen wachten tot het voorbij is'],
+  'res.wait.slow': ['Keep running, a little slower', 'Blijven rijden, iets trager'],
   'res.detour': ['Take a detour', 'Omrijden'],
   'res.detour.text': ['Longer way round, everybody arrives', 'Langere weg, iedereen komt aan'],
   'res.bus': ['Replacement buses', 'Vervangbussen'],
