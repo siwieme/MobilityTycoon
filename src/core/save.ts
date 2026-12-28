@@ -68,7 +68,7 @@ export const remove = (key: string) =>
 export function exportFile(s: GameState) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(s)], { type: 'application/json' }));
-  a.download = `${s.company.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.ttbp.json`;
+  a.download = `${s.company.name.replace(/[^\p{L}\p{N}]+/gu, '-')}.mobility.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }

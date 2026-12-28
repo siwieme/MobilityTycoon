@@ -1,5 +1,5 @@
 /** The working title, in one place so it is easy to change. */
-export const TITLE = 'TrainTramBusPlane Tycoon';
+export const TITLE = 'Mobility Tycoon';
 export const COUNTRIES = ['BE', 'NL', 'LU', 'DE', 'FR', 'ES', 'PT', 'AT', 'CH', 'GB'] as const;
 /** Address of the live-feed helper (worker/); empty = only feeds the browser can read directly. */
 export const FEED_PROXY: string = import.meta.env.VITE_FEED_PROXY ?? (import.meta.env.DEV ? '/feeds' : '');

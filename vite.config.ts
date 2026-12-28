@@ -32,8 +32,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'TrainTramBusPlane Tycoon',
-        short_name: 'TTBP Tycoon',
+        name: 'Mobility Tycoon',
+        short_name: 'Mobility',
         description: 'Run one network of trains, trams, buses and planes across Europe.',
         theme_color: '#0b1220',
         background_color: '#0b1220',

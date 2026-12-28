@@ -77,7 +77,7 @@
   <div class="box" class:new={step === 'new'}>
     <header>
       <div class="stripes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <h1>TrainTramBusPlane<br />Tycoon</h1>
+      <h1>Mobility<br />Tycoon</h1>
       {#if step === 'home'}<p class="soft">{t('app.tagline')}</p>{/if}
       <div class="seg lang"><button class:on={lang() === 'en'} onclick={() => setLang('en')}>EN</button><button class:on={lang() === 'nl'} onclick={() => setLang('nl')}>NL</button></div>
     </header>
