@@ -3,6 +3,8 @@
   "name": "mobility-tycoon",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "mobility-tycoon.sibrenwieme.com", "custom_domain": true }],
+  // the earlier address of this Worker: it lets players move their saved games
   "workers_dev": true,
   "assets": {
     "directory": "./dist",

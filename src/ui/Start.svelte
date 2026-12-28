@@ -37,6 +37,7 @@
   $effect(() => void list().then((l) => (saves = l), () => {}));
   const old = atOldAddress();
   let moving = $state<'' | 'busy' | 'failed'>('');
+  let sent = $state(-1);
   let moved = $state(-1);
   onMount(() =>
     receiveGames((n, l) => {
@@ -48,7 +49,7 @@
   async function move() {
     moving = 'busy';
     try {
-      moved = await sendGames();
+      sent = await sendGames();
       moving = '';
     } catch {
       moving = 'failed';
@@ -115,7 +116,7 @@
       {#if old}
         <div class="moved stack">
           <b>{t('move.title')}</b>
-          {#if moved >= 0}<p class="small good">{t('move.sent', { n: moved })}</p>
+          {#if sent >= 0}<p class="small good">{t('move.sent', { n: sent })}</p>
           {:else if saves.length}
             <p class="small soft">{t('move.text')}</p>
             <button class="btn go" disabled={moving === 'busy'} onclick={move}>{t(moving === 'busy' ? 'move.busy' : 'move.button', { n: saves.length })}</button>
@@ -123,7 +124,8 @@
           {/if}
           <a class="small" href={NEW_ADDRESS}>{NEW_ADDRESS.replace('https://', '')}</a>
         </div>
-      {:else if moved >= 0}<p class="note good">{t(moved ? 'move.arrived' : 'move.already', { n: moved })}</p>{/if}
+      {/if}
+      {#if moved >= 0}<p class="note good">{t(moved ? 'move.arrived' : 'move.already', { n: moved })}</p>{/if}
       <div class="stack">
         {#if auto}
           <button class="btn big" class:go={!old} disabled={busy} onclick={() => go(AUTO)}><Icon name="play" size={18} />{t('menu.continue')}</button>

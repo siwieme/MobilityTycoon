@@ -2,7 +2,7 @@
 
 One network, every way to travel. Build a company that runs trains, trams, buses, coaches and planes in ten European countries, on the real railway, real streets and real airports.
 
-**Play: https://mobility-tycoon.sibren-wieme.workers.dev**
+**Play: https://mobility-tycoon.sibrenwieme.com**
 
 Free hobby project. Not affiliated with any operator, manufacturer or other game.
 
@@ -35,7 +35,7 @@ npm run dev
 
 Most sources can be read by the browser directly. NS, NDW, DGT, Bison Futé and airport reports (METAR) cannot, so they go through the small helper in `worker/`. The dev server has it built in. `npm run deploy` puts the game and the helper on one Cloudflare address, with the helper under `/feeds`. Without the helper, or when a source is down, the game simulates disruptions there instead.
 
-The game's earlier address, `train-tram-bus-plane-tycoon`, stays online with a button that moves saved games to the new one; `npm run deploy:old` updates it.
+The game's earlier addresses (`mobility-tycoon` and `train-tram-bus-plane-tycoon` on `workers.dev`) stay online with a button that moves saved games to the current one. `npm run deploy` updates the first, `npm run deploy:old` the second.
 
 ## Layout
 

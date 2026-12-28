@@ -10,7 +10,7 @@
     "test": "vitest run",
     "data": "python3 tools/build_data.py",
     "deploy": "npm run build && wrangler deploy",
-    "deploy:old": "npm run build && wrangler deploy --name train-tram-bus-plane-tycoon"
+    "deploy:old": "npm run build && wrangler deploy --config wrangler.old.jsonc"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",

@@ -1,10 +1,10 @@
-import { NEW_ADDRESS, OLD_ADDRESS } from './config';
+import { ADDRESSES, NEW_ADDRESS } from './config';
 import { SLOTS, checkState, list, load, put, type SaveMeta } from './save';
 import type { GameState } from './types';
 
 /**
  * The game moved to another web address, and browsers keep saves per address.
- * The old address opens the new one and hands its saves over, only after a click and only between these two.
+ * An earlier address opens the current one and hands its saves over, only after a click and only between addresses of the game.
  */
 interface Parcel {
   savedAt: number;
@@ -13,7 +13,7 @@ interface Parcel {
 }
 type Message = { mobility: 'ready' } | { mobility: 'games'; games: Parcel[]; lang: string | null; tut: string | null } | { mobility: 'done'; n: number };
 
-export const atOldAddress = () => location.origin === OLD_ADDRESS;
+export const atOldAddress = () => ADDRESSES.indexOf(location.origin) >= 0 && location.origin !== NEW_ADDRESS;
 type Moment = Pick<SaveMeta, 'company' | 'min' | 'cash' | 'lines'>;
 /** The same moment of the same game, whenever it was saved. */
 const same = (a: Moment, b: Moment) => a.company === b.company && a.min === b.min && a.cash === b.cash && a.lines === b.lines;
@@ -33,7 +33,7 @@ export function placeFor(here: SaveMeta[], x: Moment & { key: string }): string 
 /** At the old address: resolves with the number of games that arrived. */
 export async function sendGames(): Promise<number> {
   // opened at once, because browsers only allow a new tab straight after a click
-  const w = window.open(`${NEW_ADDRESS}/?move`, '_blank');
+  const w = window.open(`${NEW_ADDRESS}/?move=${ADDRESSES.indexOf(location.origin)}`, '_blank');
   if (!w) throw new Error('move');
   return new Promise((resolve, reject) => {
     const stop = () => {
@@ -67,14 +67,17 @@ export async function sendGames(): Promise<number> {
   });
 }
 
-/** At the new address, when the old one opened it. Calls back with the number of new games and the language used before. */
+/** At a later address, when an earlier one opened it. Calls back with the number of new games and the language used before. */
 export function receiveGames(done: (n: number, lang: string | null) => void) {
   const from = window.opener as Window | null;
-  if (location.origin !== NEW_ADDRESS || !new URLSearchParams(location.search).has('move')) return;
+  const which = new URLSearchParams(location.search).get('move');
+  if (which === null) return;
   history.replaceState(null, '', location.pathname);
-  if (!from) return;
+  // only from an address the game had before this one
+  const sender = ADDRESSES.slice(0, Math.max(0, ADDRESSES.indexOf(location.origin)))[Number(which)];
+  if (!from || !sender) return;
   const hear = async (e: MessageEvent<Message>) => {
-    if (e.origin !== OLD_ADDRESS || e.source !== from || e.data?.mobility !== 'games' || !Array.isArray(e.data.games)) return;
+    if (e.origin !== sender || e.source !== from || e.data?.mobility !== 'games' || !Array.isArray(e.data.games)) return;
     removeEventListener('message', hear);
     const { games, lang, tut } = e.data;
     let n = 0;
@@ -87,9 +90,9 @@ export function receiveGames(done: (n: number, lang: string | null) => void) {
       n++;
     }
     if (tut) localStorage.setItem('ttbp-tut', '1');
-    from.postMessage({ mobility: 'done', n: games.length } satisfies Message, OLD_ADDRESS);
+    from.postMessage({ mobility: 'done', n: games.length } satisfies Message, sender);
     done(n, lang);
   };
   addEventListener('message', hear);
-  from.postMessage({ mobility: 'ready' } satisfies Message, OLD_ADDRESS);
+  from.postMessage({ mobility: 'ready' } satisfies Message, sender);
 }
