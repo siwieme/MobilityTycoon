@@ -603,6 +603,7 @@ export const TEXTS: Record<string, [string, string]> = {
   'tut.4': ['Your line exists. Press play at the top to let time run.', 'Je lijn bestaat. Druk bovenaan op afspelen om de tijd te laten lopen.'],
   'tut.5': ['Time is running. Click a vehicle or a line to see how it is doing. When something goes wrong, the game asks you what to do.', 'De tijd loopt. Klik op een voertuig of lijn om te zien hoe het gaat. Als er iets misloopt, vraagt het spel wat je wilt doen.'],
   'tut.6': ['Next: a train line from the same city. People change between your lines by themselves when stops are close to the station.', 'Volgende stap: een treinlijn uit dezelfde stad. Mensen stappen vanzelf over als haltes dicht bij het station liggen.'],
+  'tut.7': ['Next: a bus or tram line that stops at your station. People change between your lines by themselves, so both get fuller.', 'Volgende stap: een bus- of tramlijn die bij je station stopt. Mensen stappen vanzelf over, dus beide lijnen raken voller.'],
   'tut.done': ['Got it', 'Begrepen'],
   // countries
   'cc.BE': ['Belgium', 'België'],

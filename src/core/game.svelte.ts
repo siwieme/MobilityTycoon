@@ -39,6 +39,9 @@ const json = async <T>(f: string): Promise<T> => {
   return r.json() as Promise<T>;
 };
 
+/** which game's introduction is still going on */
+const GUIDE = 'ttbp-tut';
+
 /** Everything the interface shows, plus the line to the simulation worker. */
 class Game {
   phase = $state<'loading' | 'menu' | 'play' | 'error'>('loading');
@@ -69,6 +72,8 @@ class Game {
   /** the disruption panel asks for this one to be opened */
   toasts = $state<{ id: number; text: string; tone: 'good' | 'bad' | 'info' }[]>([]);
   tutorial = $state(0);
+  /** what was already there when the introduction began */
+  before = { lines: 0, pax: 0 };
 
   // the line being drawn
   draft = $state<Draft | null>(null);
@@ -199,7 +204,25 @@ class Game {
     this.panel = null;
     this.draft = null;
     this.alert = null;
+    this.before = { lines: 0, pax: 0 };
+    // an introduction that was not finished goes on where the player was
+    this.tutorial = localStorage.getItem(GUIDE) === String(s.seed) ? 1 : 0;
     this.phase = 'play';
+  }
+  /** Every new game begins with the introduction, until the player skips it. */
+  async startNew(s: GameState) {
+    localStorage.setItem(GUIDE, String(s.seed));
+    await this.start(s);
+  }
+  guideAgain() {
+    localStorage.setItem(GUIDE, String(this.s.seed));
+    this.before = { lines: this.s.lines.length, pax: this.s.totals.pax };
+    this.panel = null;
+    this.tutorial = 1;
+  }
+  guideDone() {
+    localStorage.removeItem(GUIDE);
+    this.tutorial = 0;
   }
   async quit() {
     await save(AUTO, await this.call('save'));

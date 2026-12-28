@@ -158,7 +158,7 @@
   <Tutorial />
 {/if}
 
-<div class="toasts" aria-live="polite">
+<div class="toasts" class:hinted={game.phase === 'play' && !!game.tutorial} class:open={!!game.panel} aria-live="polite">
   {#each game.toasts as x (x.id)}<div class={x.tone}>{x.text}</div>{/each}
 </div>
 
@@ -203,6 +203,9 @@
     aside.drawing { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 40vh; padding: 12px 14px env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; }
     aside.drawing.full { max-height: 78vh; }
     .toasts { right: 60px; top: calc(76px + env(safe-area-inset-top)); }
+    /* below the introduction */
+    .toasts.hinted { top: calc(212px + env(safe-area-inset-top)); }
+    .toasts.hinted.open { top: calc(158px + env(safe-area-inset-top)); }
   }
   @media (max-height: 640px) and (min-width: 821px) { nav { justify-content: flex-start; overflow-y: auto; } nav button { padding: 5px 2px 4px; } }
 </style>

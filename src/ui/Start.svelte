@@ -125,8 +125,7 @@
     busy = true;
     await keepRunning().catch(() => {});
     const d = diff === 'custom' ? { ...custom } : DIFFS[diff];
-    await game.start(newGame({ mode, name: name.trim() || t('menu.companyDefault'), color, cc: home[1], city: home[0], lat: home[2], lon: home[3], diff: $state.snapshot(d) as Difficulty, rich: mode === 'free' && rich }));
-    game.tutorial = localStorage.getItem('ttbp-tut') ? 0 : 1;
+    await game.startNew(newGame({ mode, name: name.trim() || t('menu.companyDefault'), color, cc: home[1], city: home[0], lat: home[2], lon: home[3], diff: $state.snapshot(d) as Difficulty, rich: mode === 'free' && rich }));
     busy = false;
   }
   async function file(e: Event) {

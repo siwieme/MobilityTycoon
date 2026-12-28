@@ -41,7 +41,7 @@
 </div>
 <div class="sec">
   <button class="btn ghost" onclick={() => (game.panel = 'credits')}>{t('set.credits')}</button>
-  <button class="btn ghost" onclick={() => { localStorage.removeItem('ttbp-tut'); game.tutorial = 1; }}>{t('set.tutorial')}</button>
+  <button class="btn ghost" onclick={() => game.guideAgain()}>{t('set.tutorial')}</button>
   <button class="btn" onclick={() => game.quit()}>{t('set.quit')}</button>
 </div>
 

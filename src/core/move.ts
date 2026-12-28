@@ -55,7 +55,7 @@ async function unpack({ games, tut }: Load): Promise<number> {
     await put(key, s, Number(g.savedAt) || Date.now());
     n++;
   }
-  if (tut) localStorage.setItem('ttbp-tut', '1');
+  if (tut && !localStorage.getItem('ttbp-tut')) localStorage.setItem('ttbp-tut', String(tut).slice(0, 20));
   return n;
 }
 
