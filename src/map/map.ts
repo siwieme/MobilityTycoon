@@ -7,6 +7,7 @@ import { bearing, decodeLine, greatCircle, pointAt, polylineKm } from '../core/g
 import type { LegView, LineView } from '../core/protocol';
 import type { LngLat, Mode } from '../core/types';
 import { game } from '../core/game.svelte.ts';
+import { num } from '../core/i18n.svelte.ts';
 import { vehicleIcon } from './icons';
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -85,9 +86,16 @@ export class GameMap {
     this.layers();
     this.ready = true;
     this.events();
-    game.flyTo = (at, z) => map.flyTo({ center: at, zoom: z ?? Math.max(map.getZoom(), 12), duration: 1400, offset: this.offset() });
-    game.fit = (pts) => this.fit(pts);
-    game.reveal = (pts) => this.reveal(pts);
+    // wait until panels that open at the same moment are in place
+    const soon = (f: () => void) => requestAnimationFrame(f);
+    game.flyTo = (at, z) => soon(() => map.flyTo({ center: at, zoom: z ?? Math.max(map.getZoom(), 12), duration: 1400, offset: this.offset() }));
+    game.fit = (pts) => soon(() => this.fit(pts));
+    game.reveal = (pts) => soon(() => this.reveal(pts));
+    game.survey = (mode) => {
+      const at = this.center();
+      soon(() => this.survey(mode, at));
+    };
+    game.center = () => this.center();
     const frame = (now: number) => {
       this.raf = requestAnimationFrame(frame);
       // fewer updates when there is a lot to move
@@ -103,8 +111,9 @@ export class GameMap {
     this.map?.remove();
   }
   private padding() {
-    const wide = innerWidth > 820;
-    return wide ? { left: 460, right: 60, top: 80, bottom: 40 } : { left: 30, right: 30, top: 90, bottom: Math.round(innerHeight * 0.5) };
+    const box = document.querySelector('aside')?.getBoundingClientRect();
+    if (innerWidth > 820) return { left: Math.min(innerWidth * 0.6, (box?.right ?? 82) + 40), right: 70, top: 80, bottom: 40 };
+    return { left: 34, right: 60, top: 90, bottom: Math.round(Math.min(innerHeight * 0.6, box ? innerHeight - box.top + 24 : 84)) };
   }
   /** centre of the part of the map that panels leave free */
   private offset(): [number, number] {
@@ -118,6 +127,16 @@ export class GameMap {
     const inside = xy.every((p) => p.x > pad.left - 20 && p.x < c.clientWidth - pad.right + 20 && p.y > pad.top - 20 && p.y < c.clientHeight - pad.bottom + 20);
     const size = Math.max(Math.max(...xy.map((p) => p.x)) - Math.min(...xy.map((p) => p.x)), Math.max(...xy.map((p) => p.y)) - Math.min(...xy.map((p) => p.y)));
     if (!inside || size < 110) this.fit(pts);
+  }
+  /** Zoom so that there is something to choose from: a region for trains, a country or more for planes, a city for buses. */
+  private survey(mode: Mode, at: LngLat) {
+    const z = this.map.getZoom();
+    const small = innerWidth < 821 ? 0.5 : 0;
+    const go = (zoom: number, center = at) => this.map.flyTo({ center, zoom, duration: 1100, offset: this.offset() });
+    if (mode === 'train' && (z > 9.4 || z < 6)) go(8.7 - small, z < 6 ? [game.s.company.lon, game.s.company.lat] : at);
+    else if (mode === 'coach' && (z > 9.4 || z < 6)) go(7.8 - small, z < 6 ? [game.s.company.lon, game.s.company.lat] : at);
+    else if (mode === 'plane' && z > 6) go(4.9 - small);
+    else if ((mode === 'bus' || mode === 'tram') && z < 11) go(12.4, [game.s.company.lon, game.s.company.lat]);
   }
   fit(pts: LngLat[]) {
     if (!pts.length || !this.map) return;
@@ -142,7 +161,7 @@ export class GameMap {
 
   private layers() {
     const m = this.map;
-    for (const id of ['rail', 'heat', 'lines', 'ghost', 'stations', 'airports', 'spots', 'stops', 'draft', 'veh', 'dis', 'works', 'pick'])
+    for (const id of ['rail', 'heat', 'lines', 'ghost', 'stations', 'airports', 'spots', 'stops', 'draft', 'veh', 'dis', 'works', 'pick', 'pull', 'event'])
       m.addSource(id, { type: 'geojson', data: fc(), ...(id === 'rail' ? { tolerance: 0.6 } : {}) });
     const col: ExpressionSpecification = ['get', 'color'];
     const w = (a: number, b: number, c: number): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], 5, a, 10, b, 15, c];
@@ -168,6 +187,11 @@ export class GameMap {
     m.addLayer({ id: 'airports', type: 'circle', source: 'airports', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 4, ['interpolate', ['linear'], ['get', 'pax'], 0, 1.5, 60, 5], 11, 9], 'circle-color': ['case', ['get', 'mine'], '#ff7d9c', '#2a1922'], 'circle-stroke-color': '#ff7d9c', 'circle-stroke-width': 1.2 } });
     m.addLayer({ id: 'stops', type: 'circle', source: 'stops', minzoom: 10, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 1.6, 14, 4.6, 17, 8], 'circle-color': '#f4f7fa', 'circle-stroke-color': '#0a0f16', 'circle-stroke-width': 1.6 } });
     m.addLayer({ id: 'draft', type: 'circle', source: 'draft', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 5, 14, 8], 'circle-color': ACCENT, 'circle-stroke-color': '#0a0f16', 'circle-stroke-width': 2 } });
+    // where people at the last stop want to go: the bigger, the more travellers
+    m.addLayer({ id: 'pull', type: 'circle', source: 'pull', paint: { 'circle-radius': ['interpolate', ['linear'], ['get', 'f'], 0, 12, 1, 26], 'circle-color': 'rgba(255,210,63,.16)', 'circle-stroke-color': ACCENT, 'circle-stroke-width': 1.5 } });
+    m.addLayer({ id: 'pull-n', type: 'symbol', source: 'pull', layout: { 'text-field': ['get', 'n'], 'text-font': BOLD, 'text-size': 11.5, 'text-offset': [0, -1.9], 'text-allow-overlap': true }, paint: { 'text-color': ACCENT, 'text-halo-color': '#0a0f16', 'text-halo-width': 1.6 } });
+    m.addLayer({ id: 'event', type: 'circle', source: 'event', paint: { 'circle-radius': 10, 'circle-color': ['case', ['get', 'on'], '#c86bff', '#4b2a66'], 'circle-stroke-color': '#f0dcff', 'circle-stroke-width': 1.8, 'circle-translate': [0, -22] } });
+    m.addLayer({ id: 'event-mark', type: 'symbol', source: 'event', layout: { 'text-field': '★', 'text-font': REG, 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#fff', 'text-translate': [0, -22] } });
     m.addLayer({ id: 'pick', type: 'circle', source: 'pick', paint: { 'circle-radius': 11, 'circle-color': 'rgba(255,210,63,.25)', 'circle-stroke-color': ACCENT, 'circle-stroke-width': 2.5 } });
     m.addLayer({ id: 'station-names', type: 'symbol', source: 'stations', minzoom: 7, filter: ['any', ['>', ['get', 'pax'], 9000], ['get', 'mine']], layout: { 'text-field': ['get', 'name'], 'text-font': ['case', ['get', 'mine'], ['literal', BOLD], ['literal', REG]], 'text-size': ['interpolate', ['linear'], ['zoom'], 7, 10, 13, 13], 'text-offset': [0, 1.05], 'text-anchor': 'top', 'text-optional': true, 'symbol-sort-key': ['-', 0, ['get', 'pax']] }, paint: { 'text-color': '#dfe8f0', 'text-halo-color': '#0a0f16', 'text-halo-width': 1.4 } });
     m.addLayer({ id: 'airport-names', type: 'symbol', source: 'airports', minzoom: 5.4, layout: { 'text-field': ['get', 'id'], 'text-font': BOLD, 'text-size': 11, 'text-offset': [0, 0.95], 'text-anchor': 'top', 'text-optional': true, 'symbol-sort-key': ['-', 0, ['get', 'pax']] }, paint: { 'text-color': '#ffb3c4', 'text-halo-color': '#0a0f16', 'text-halo-width': 1.4 } });
@@ -195,6 +219,7 @@ export class GameMap {
           continue;
         }
         const q = m.project(x.geometry.coordinates as LngLat);
+        if (x.layer.id === 'event') q.y -= 22;
         const d = Math.hypot(q.x - p.x, q.y - p.y) - Math.min(6, Math.sqrt(Number(x.properties.pax ?? 0)) / 40);
         if (d < bd) {
           bd = d;
@@ -228,10 +253,11 @@ export class GameMap {
         void game.addStreetStop(lat, lon);
         return;
       }
-      const x = at(e, ['dis', 'veh', 'stops', 'stations', 'airports', 'lines'], r - 2);
+      const x = at(e, ['event', 'dis', 'veh', 'stops', 'stations', 'airports', 'lines'], r - 2);
       if (!x) return;
       const id = String(x.properties.id);
-      if (x.layer.id === 'dis') game.alert = id;
+      if (x.layer.id === 'event') game.panel = 'events';
+      else if (x.layer.id === 'dis') game.alert = id;
       else if (x.layer.id === 'veh') game.showVehicle(id);
       else if (x.layer.id === 'lines') game.showLine(id);
       else game.showPlace(id);
@@ -373,6 +399,14 @@ export class GameMap {
       }
     }
     this.set('ghost', f);
+  }
+  pull() {
+    if (!this.ready) return;
+    const top = Math.max(1, ...game.partners.map((x) => x.pax));
+    this.set('pull', game.partners.map((x) => point(game.pos(x.id)!, { f: x.pax / top, n: num(Math.round(x.pax)) })));
+  }
+  happenings() {
+    if (this.ready && game.s) this.set('event', game.s.events.filter((e) => e.city).map((e) => point([e.lon, e.lat], { id: e.id, name: game.eventName(e), on: e.start <= game.s.min })));
   }
   pick() {
     if (this.ready) this.set('pick', (game.picking ?? []).map((id) => point(game.pos(id)!, {})));

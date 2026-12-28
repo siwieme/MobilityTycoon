@@ -26,6 +26,6 @@
 
 <style>
   .tut { position: fixed; z-index: 5; left: 102px; bottom: 28px; width: 350px; padding: 16px 18px; border-radius: 14px; background: var(--raise); box-shadow: 0 14px 44px #000a, inset 0 3px 0 var(--go); display: flex; flex-direction: column; gap: 12px; }
-  .shift { left: 474px; } p { font-size: 1.05rem; } .dots { display: flex; gap: 5px; } i { width: 8px; height: 8px; border-radius: 50%; background: var(--raise2); } i.on { background: var(--go); }
-  @media (max-width: 820px) { .tut, .shift { left: 8px; right: 60px; width: auto; bottom: auto; top: calc(74px + env(safe-area-inset-top)); padding: 12px 14px; } p { font-size: 0.95rem; } }
+  .shift { left: auto; right: 70px; } p { font-size: 1.05rem; } .dots { display: flex; gap: 5px; } i { width: 8px; height: 8px; border-radius: 50%; background: var(--raise2); } i.on { background: var(--go); }
+  @media (max-width: 820px) { .shift { display: none; } .tut { left: 8px; right: 60px; width: auto; bottom: auto; top: calc(74px + env(safe-area-inset-top)); padding: 12px 14px; } p { font-size: 0.95rem; } }
 </style>

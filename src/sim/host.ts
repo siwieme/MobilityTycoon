@@ -1,14 +1,15 @@
 import { Cities, type RoadMode } from '../city/city';
 import type { HostEvent, LegView, LineView, NetView, PlaceInfo, Slim, VehView, LiveArea } from '../core/protocol';
-import { nextId } from '../core/state';
+import { modernize, nextId } from '../core/state';
 import type { GameData, GameState, LngLat, Weather } from '../core/types';
 import { Actions, type Draft } from './actions';
+import { Advisor, between } from './advice';
 import { GOALS } from './career';
 import type { LiveEvent } from './disruptions';
 import { companyValue, creditLimit, gateCost, parked, resale, room, stationCost } from './economy';
 import type { LineRt } from './network';
 import { Sim } from './sim';
-import { ANY_RAIL, commonProfile, profileOf, type RailPath } from './world';
+import { ANY_RAIL, commonProfile, type RailPath } from './world';
 
 /** Runs inside the worker: owns the simulation, advances the clock, and answers the page. */
 const post = (e: HostEvent) => (self as unknown as Worker).postMessage(e);
@@ -16,6 +17,7 @@ const post = (e: HostEvent) => (self as unknown as Worker).postMessage(e);
 let data: GameData;
 let sim: Sim | null = null;
 let act: Actions;
+let advisor: Advisor;
 let cities: Cities;
 /** game minutes per real second; 0 = paused */
 let speed = 0;
@@ -118,14 +120,28 @@ function alerts() {
 }
 
 function begin(s: GameState) {
-  sim = new Sim(data, s);
+  sim = new Sim(data, modernize(s));
   act = new Actions(sim);
+  advisor = new Advisor(sim, act);
   speed = 0;
   netSent = '';
   dirty = true;
   stateAt = 0;
   saveAt = performance.now();
   loop();
+}
+
+let asked = 0;
+/** not a message for the player: the page simply ignores answers it no longer needs */
+const STALE = 'stale';
+/** Long searches give the clock and the player a turn between two steps. */
+function turn() {
+  const me = ++asked;
+  const mine = sim;
+  return async () => {
+    await new Promise((ok) => setTimeout(ok));
+    if (me !== asked || mine !== sim) throw new Error(STALE);
+  };
 }
 
 const api = {
@@ -152,50 +168,11 @@ const api = {
   quote: (d: Draft) => act.quote(d),
   forecast: (d: Draft) => act.forecast(d),
   recommend: (d: Draft) => act.recommend(d),
-  /** Stations passed on the way that are busy enough to stop at. */
-  between: (ids: string[], type: string | null) => {
-    const w = sim!.world;
-    const p = type ? profileOf(w.type(type)) : undefined;
-    const pax = (id: string) => w.place(id).node!.pax;
-    const path = (a: string, b: string) => w.path(a, b, p) ?? w.path(a, b);
-    // a big station close to one of the ends is worth a small detour, such as Brussel-Zuid on the way to Brussel-Noord
-    const legs: [string, string][] = [];
-    const split = (a: string, b: string, depth: number) => {
-      const direct = path(a, b);
-      if (direct && depth < 3) {
-        const min = 0.6 * Math.min(pax(a), pax(b));
-        const near = [a, b].flatMap((id) => w.nodeGrid.near(w.place(id).lat, w.place(id).lon, 7)).map((x) => x.item).filter((n) => n.pax >= Math.max(min, 9000) && !ids.includes(n.id) && !legs.some((l) => l.includes(n.id)));
-        for (const n of near.sort((x, y) => y.pax - x.pax).slice(0, 5)) {
-          const [x, y] = [path(a, n.id), path(n.id, b)];
-          if (x && y && x.km > 1 && y.km > 1 && x.min + y.min < direct.min * 1.15 && x.km + y.km < direct.km * 1.15) {
-            split(a, n.id, depth + 1);
-            split(n.id, b, depth + 1);
-            return;
-          }
-        }
-      }
-      legs.push([a, b]);
-    };
-    for (let i = 1; i < ids.length; i++) split(ids[i - 1], ids[i], 0);
-    const out: string[] = [ids[0]];
-    for (const [a, b] of legs) {
-      const r = path(a, b);
-      const min = Math.min(6000, Math.max(700, 0.12 * Math.min(pax(a), pax(b)))) * Math.max(1, (r?.km ?? 0) / 90);
-      let last = 0;
-      let at = 0;
-      r?.edges.slice(0, -1).forEach((e, k) => {
-        at += w.edges[e].km;
-        const id = w.data.rail.nodes[r.nodes[k + 1]].id;
-        const gap = pax(id) > 15000 ? 1 : 2.5;
-        if (pax(id) >= min && at - last > gap && r.km - at > gap && !ids.includes(id) && !out.includes(id)) {
-          out.push(id);
-          last = at;
-        }
-      });
-      out.push(b);
-    }
-    return out;
-  },
+  between: (ids: string[], type: string | null) => between(sim!.world, ids, type),
+  partners: (stops: string[]) => advisor.partners(stops),
+  /** Both searches stop as soon as a newer question comes in. */
+  improve: (d: Draft) => advisor.improve(d, turn()),
+  propose: (lat: number, lon: number, d: Draft) => advisor.propose(lat, lon, d, turn()),
   tune: (d: Draft) => act.tune(d),
   openLine: (d: Draft) => act.openLine(d),
   setLine: (...a: Parameters<Actions['setLine']>) => act.setLine(...a),
@@ -227,6 +204,8 @@ const api = {
   loan: (x: number) => act.loan(x),
   contract: (id: string, yes: boolean) => act.contract(id, yes),
   answer: (...a: Parameters<Actions['answer']>) => act.answer(...a),
+  event: (id: string) => sim!.events.info(id),
+  supportEvent: (id: string, what: 'promo' | 'room') => sim!.events.support(id, what),
   quoteProject: (...a: Parameters<Actions['quoteProject']>) => act.quoteProject(...a),
   startProject: (...a: Parameters<Actions['startProject']>) => act.startProject(...a),
 
@@ -328,7 +307,7 @@ const api = {
   },
 };
 export type Api = typeof api;
-const passive = new Set<string>(['area', 'between', 'quote', 'forecast', 'recommend', 'tune', 'expect', 'draft', 'railLegs', 'company', 'resale', 'disruption', 'place', 'spots', 'density', 'works', 'leg', 'save', 'init']);
+const passive = new Set<string>(['area', 'between', 'partners', 'improve', 'propose', 'event', 'quote', 'forecast', 'recommend', 'tune', 'expect', 'draft', 'railLegs', 'company', 'resale', 'disruption', 'place', 'spots', 'density', 'works', 'leg', 'save', 'init']);
 
 self.onmessage = async (e: MessageEvent<{ id: number; fn: keyof Api; args: unknown[] }>) => {
   const { id, fn, args } = e.data;

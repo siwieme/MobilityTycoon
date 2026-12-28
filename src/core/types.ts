@@ -242,6 +242,31 @@ export interface Disruption {
   byPlayer?: boolean;
 }
 
+export type EventKind = 'calendar' | 'match' | 'concert' | 'fair' | 'festival' | 'sale' | 'fuel';
+/** Something that brings extra travellers for a few days. */
+export interface TravelEvent {
+  id: string;
+  kind: EventKind;
+  /** a well-known yearly event: translation key */
+  key?: string;
+  /** empty for events that are felt everywhere */
+  city: string;
+  lat: number;
+  lon: number;
+  /** km around the place where stops notice it */
+  radius: number;
+  start: number;
+  end: number;
+  /** travellers to and from the place, 1 = normal */
+  mult: number;
+  /** the player pays for advertising / for hired extra vehicles */
+  promo?: boolean;
+  room?: boolean;
+  /** extra passengers carried and what they paid */
+  pax: number;
+  income: number;
+}
+
 export interface Weather {
   wind: number;
   gust: number;
@@ -327,6 +352,7 @@ export interface GameState {
   /** demand growth per place served well, 1 = today's real figures */
   growth: Record<string, number>;
   disruptions: Disruption[];
+  events: TravelEvent[];
   seenLive: string[];
   /** when a live event last touched the network, per source */
   liveHit: { trains: number; roads: number };

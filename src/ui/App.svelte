@@ -21,6 +21,7 @@
   import Settings from './Settings.svelte';
   import Credits from './Credits.svelte';
   import PlacePanel from './PlacePanel.svelte';
+  import Events from './Events.svelte';
   import Tutorial from './Tutorial.svelte';
   import { startFeeds } from '../core/feeds.svelte.ts';
 
@@ -79,6 +80,14 @@
     void game.s?.disruptions;
     map?.disruptions();
   });
+  $effect(() => {
+    void game.partners;
+    map?.pull();
+  });
+  $effect(() => {
+    void game.s?.events;
+    map?.happenings();
+  });
   let was = '';
   $effect(() => {
     if (map && game.phase !== was) {
@@ -94,9 +103,11 @@
 
   const NAV: { id: Exclude<Panel, null>; icon: string }[] = [
     { id: 'lines', icon: 'lines' }, { id: 'fleet', icon: 'fleet' }, { id: 'shop', icon: 'shop' }, { id: 'build', icon: 'build' },
-    { id: 'alerts', icon: 'alerts' }, { id: 'finance', icon: 'finance' }, { id: 'career', icon: 'career' }, { id: 'settings', icon: 'settings' },
+    { id: 'alerts', icon: 'alerts' }, { id: 'events', icon: 'events' }, { id: 'finance', icon: 'finance' }, { id: 'career', icon: 'career' }, { id: 'settings', icon: 'settings' },
   ];
   const open = $derived(game.s?.disruptions.filter((d) => d.hits.some((h) => !d.answer[h.line])).length ?? 0);
+  const soon = $derived(game.s?.events.length ?? 0);
+  const drawing = $derived(game.panel === 'editor');
   const active = $derived(game.panel === 'line' || game.panel === 'editor' ? 'lines' : game.panel === 'vehicle' ? 'fleet' : game.panel === 'credits' ? 'settings' : game.panel);
 </script>
 
@@ -110,22 +121,22 @@
   <Start />
 {:else if game.s}
   <Hud />
-  <nav>
+  <nav class:drawing>
     {#each NAV as n, i}
       <button class:on={active === n.id} class:late={i > 3} onclick={() => { more = false; game.open(n.id); }}>
         <Icon name={n.icon} /><span>{t(`nav.${n.id}`)}</span>
-        {#if n.id === 'alerts' && open}<b class="n">{open}</b>{/if}
+        {#if n.id === 'alerts' && open}<b class="n">{open}</b>{:else if n.id === 'events' && soon}<b class="n ev">{soon}</b>{/if}
       </button>
     {/each}
     <button class="morebtn" class:on={more} onclick={() => (more = !more)}><Icon name="more" /><span>{t('nav.more')}</span>{#if open}<b class="n">{open}</b>{/if}</button>
   </nav>
   {#if more}
     <div class="moremenu">
-      {#each NAV.slice(4) as n}<button onclick={() => { more = false; game.open(n.id); }}><Icon name={n.icon} />{t(`nav.${n.id}`)}{#if n.id === 'alerts' && open}<b class="n">{open}</b>{/if}</button>{/each}
+      {#each NAV.slice(4) as n}<button onclick={() => { more = false; game.open(n.id); }}><Icon name={n.icon} />{t(`nav.${n.id}`)}{#if n.id === 'alerts' && open}<b class="n">{open}</b>{:else if n.id === 'events' && soon}<b class="n ev">{soon}</b>{/if}</button>{/each}
     </div>
   {/if}
   {#if game.panel}
-    <aside class:wide={game.panel === 'shop'}>
+    <aside class:wide={game.panel === 'shop'} class:drawing class:picking={!!game.picking} class:full={drawing && game.details}>
       <button class="x" aria-label={t('nav.close')} onclick={() => (game.panel === 'editor' ? game.closeEditor() : ((game.panel = null), (game.picking = null)))}><Icon name="close" /></button>
       {#if game.panel === 'lines'}<Lines />
       {:else if game.panel === 'line'}{#key game.lineId}<LinePanel />{/key}
@@ -134,6 +145,7 @@
       {:else if game.panel === 'vehicle'}<VehiclePanel {map} />
       {:else if game.panel === 'shop'}<Shop />
       {:else if game.panel === 'build'}<Build />
+      {:else if game.panel === 'events'}<Events />
       {:else if game.panel === 'finance'}<Finance />
       {:else if game.panel === 'alerts'}<Alerts />
       {:else if game.panel === 'career'}<Career />
@@ -165,6 +177,9 @@
   .morebtn { display: none; }
   aside { position: fixed; left: 82px; top: 0; bottom: 0; width: 372px; padding: 20px 20px 28px; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-left: 1px solid var(--line); border-right: 1px solid var(--line); z-index: 3; scrollbar-width: thin; scrollbar-color: var(--raise2) transparent; }
   aside.wide { width: min(980px, calc(100vw - 82px)); }
+  /* while drawing a line the map matters most: a card that is only as big as it needs to be */
+  aside.drawing { top: 12px; bottom: auto; left: 94px; width: 340px; max-height: calc(100vh - 24px); padding: 16px 16px 0; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 44px #000a; }
+  nav b.ev, .moremenu b.ev { background: #8b4bc0; }
   .x { position: sticky; top: -8px; float: right; display: grid; place-items: center; width: 36px; height: 36px; margin: -8px -8px 0 8px; border-radius: 8px; color: var(--soft); background: var(--panel); z-index: 2; }
   .x:hover { background: var(--raise); color: var(--text); }
   .toasts { position: fixed; right: 68px; top: 80px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 20; width: max-content; max-width: 92vw; pointer-events: none; }
@@ -183,6 +198,10 @@
     .moremenu b { top: 13px; right: 12px; }
     aside, aside.wide { left: 0; right: 0; width: auto; top: auto; bottom: calc(59px + env(safe-area-inset-bottom)); max-height: 52vh; padding: 16px 16px 22px; border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -10px 40px #0008; }
     aside.wide { max-height: 80vh; }
+    aside.picking { max-height: 34vh; }
+    nav.drawing { display: none; }
+    aside.drawing { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 40vh; padding: 12px 14px env(safe-area-inset-bottom); border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; }
+    aside.drawing.full { max-height: 78vh; }
     .toasts { right: 60px; top: calc(76px + env(safe-area-inset-top)); }
   }
   @media (max-height: 640px) and (min-width: 821px) { nav { justify-content: flex-start; overflow-y: auto; } nav button { padding: 5px 2px 4px; } }

@@ -143,6 +143,18 @@ export class Disruptions {
       for (const l of it.legs) if (l.l === rt && Math.min(l.from, l.to) <= leg && Math.max(l.from, l.to) > leg) n += it.daily;
     return Math.min(n, rt.slots.length * 2 * rt.cap);
   }
+  /** People who would use replacement buses on a leg: those on the trains, and everybody who gets on right beside the gap. */
+  private busUsers(rt: LineRt, leg: number): number {
+    let on = 0;
+    let beside = 0;
+    for (const it of this.sim.net.itins)
+      for (const l of it.legs)
+        if (l.l === rt && Math.min(l.from, l.to) <= leg && Math.max(l.from, l.to) > leg) {
+          if (l.from === leg || l.from === leg + 1) beside += it.daily;
+          else on += it.daily;
+        }
+    return Math.min(on, rt.slots.length * 2 * rt.cap) + beside;
+  }
   private legFare(rt: LineRt, leg: number): number {
     let n = 0;
     let f = 0;
@@ -235,7 +247,8 @@ export class Disruptions {
       const own = this.ownBuses(d.lat, d.lon);
       if (rt.mode !== 'bus' && rt.mode !== 'coach') {
         const delay = Math.max(0, 14 * legs.length + km * 1.45 - plain);
-        out.push({ id: 'bus', ok: true, delay, cost: pax * 0.9 * this.busPax(km, own), lost: pax * 0.1, note: own ? 'own' : 'hired' });
+        const n = Math.max(...legs.map((i) => this.busUsers(rt, i))) * f;
+        out.push({ id: 'bus', ok: true, delay, cost: n * 0.9 * this.busPax(km, own), lost: pax * 0.1, note: own ? 'own' : 'hired' });
       }
       out.push({ id: 'turn', ok: rt.legs.length > 1, why: rt.legs.length > 1 ? undefined : 'oneleg', delay: 0, cost: Math.min(pax, rt.have * rt.cap * 0.3) * fare, lost: pax });
     }

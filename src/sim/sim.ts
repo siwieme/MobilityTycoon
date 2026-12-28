@@ -6,8 +6,9 @@ import { Career } from './career';
 import { Demand } from './demand';
 import { Disruptions } from './disruptions';
 import { endOfDay } from './economy';
-import { AIR_NAV, CREW, STOP_FEE, SUBSIDY, TRACK_FEE, landingFee } from './fares';
-import { Network, arrivals, headwayNow, type Group, type Itin, type LegRt, type LineRt } from './network';
+import { Events } from './events';
+import { AIR_NAV, CREW, STOP_FEE, RAIL_SUPPORT_PAX, SUBSIDY, TRACK_FEE, landingFee, railSupport } from './fares';
+import { Network, arrivals, headwayNow, rideKm, type Group, type Itin, type LegRt, type LineRt } from './network';
 import { DWELL, ON_TIME, TURN, nextSlot } from './schedule';
 import { World } from './world';
 
@@ -39,6 +40,7 @@ export class Sim {
   net: Network;
   dis: Disruptions;
   career: Career;
+  events: Events;
   rng: Rng;
   runs = new Map<string, Run>();
   dirty = true;
@@ -56,6 +58,8 @@ export class Sim {
     this.net = new Network(this.world, this.demand, s);
     this.dis = new Disruptions(this);
     this.career = new Career(this);
+    this.events = new Events(this);
+    this.net.boost = this.events.boost;
     this.hour = Math.floor(s.min / 60);
     this.refresh();
   }
@@ -177,7 +181,7 @@ export class Sim {
       endOfDay(this);
       this.career.daily();
       s.today = emptyLedger(dayOf(s.min));
-      this.net.volumes();
+      this.events.daily();
       // people discover new connections: refresh the journeys once a week
       if (dayOf(s.min) % 7 === 0) this.dirty = true;
     }
@@ -366,17 +370,24 @@ export class Sim {
     }
     const ready = queue.filter((g) => g.since <= now + 0.5 && (!crosses || !crosses(g.it.legs[g.leg].to)));
     for (const g of ready) want += g.n;
-    const room = Math.max(0, r.t.cap - r.load);
+    const cap = r.t.cap * this.events.room(rt.line.stops);
+    const room = Math.max(0, cap - r.load);
     if (want <= 0 && !crosses) return;
     const f = want > 0 ? Math.min(1, room / want) : 0;
     let paid = 0;
     let n = 0;
+    let regional = 0;
     const take = (it: Itin, leg: number, k: number) => {
       if (k < 1e-4) return;
       const have = r.on.find((g) => g.it === it && g.leg === leg);
       if (have) have.n += k;
       else r.on.push({ it, leg, n: k, since: now });
       paid += k * it.legs[leg].fare;
+      if (it.ev && it.extra) {
+        if (leg === 0) it.ev.pax += k * it.extra;
+        it.ev.income += k * it.extra * it.legs[leg].fare;
+      }
+      if (rt.mode === 'train') regional += k * railSupport(rideKm(rt, it.legs[leg].from, it.legs[leg].to));
       n += k;
     };
     // people changing here go first in line, but everybody shares a full vehicle
@@ -417,14 +428,14 @@ export class Sim {
     if (rt.mode === 'bus' || rt.mode === 'tram') {
       const st = this.world.place(rt.line.stops[r.stop]).stop;
       if (st && s.concessions.includes(`${st.cc}:${st.city}`)) sub = n * SUBSIDY * s.diff.subsidy;
-    }
+    } else if (regional && n > 0) sub = regional * Math.min(1, Math.max(0, RAIL_SUPPORT_PAX - rt.line.today.pax) / n) * s.diff.subsidy;
     s.cash += paid + sub;
     s.today.tickets += paid;
     s.today.subsidy += sub;
     s.totals.modes[rt.mode] = (s.totals.modes[rt.mode] ?? 0) + n;
     rt.line.today.pax += n;
     rt.line.today.rev += paid + sub;
-    this.peak(rt, r.load / r.t.cap);
+    this.peak(rt, r.load / cap);
   }
 
   private loads = new Map<string, { sum: number; n: number }>();

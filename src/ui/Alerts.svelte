@@ -8,6 +8,9 @@
     if (a.cause) a.cause = t(`cause.${a.cause}`);
     if (a.goal) a.goal = t(`goal.${a.goal}`);
     if (a.reward) a.reward = money(Number(a.reward));
+    if (a.event) a.event = t(`event.${a.event}`, { city: String(a.city ?? '') });
+    if (a.income) a.income = money(Number(a.income));
+    if (a.day) a.day = shortDate(Number(a.day));
     return t(n.key, a);
   }
 </script>

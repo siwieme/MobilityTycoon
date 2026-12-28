@@ -97,7 +97,7 @@ export function endOfDay(sim: Sim) {
     t.cost += perLine.get(l.id) ?? 0;
     if (t.trips) {
       l.punct = l.punct * 0.8 + (1 - t.late / t.trips) * 0.2;
-      l.fame = Math.min(1, l.fame + 0.011 * (0.4 + l.punct * 0.6));
+      l.fame = Math.min(1, l.fame + 0.02 * (0.4 + l.punct * 0.6));
     }
     const load = sim.takeLoad(l);
     if (load !== null) l.crowd = l.crowd * 0.75 + load * 0.25;

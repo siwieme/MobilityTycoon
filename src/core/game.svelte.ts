@@ -4,6 +4,7 @@ import { AUTO, save } from './save';
 import type { Airport, CityStop, GameData, GameState, LngLat, Mode, RailNode, RoadLeg, VehicleType } from './types';
 import type { Api } from '../sim/host';
 import type { Draft, Forecast, Quote } from '../sim/actions';
+import type { Proposal, Tip } from '../sim/advice';
 import { DEFAULT_PLAN } from '../sim/schedule';
 import { COUNTRIES, LINE_COLORS } from './config';
 import { t } from './i18n.svelte.ts';
@@ -11,7 +12,7 @@ import { t } from './i18n.svelte.ts';
 type Fn = keyof Api;
 type Ret<K extends Fn> = Awaited<ReturnType<Api[K]>>;
 
-export type Panel = null | 'lines' | 'fleet' | 'shop' | 'build' | 'finance' | 'alerts' | 'career' | 'settings' | 'editor' | 'line' | 'place' | 'vehicle' | 'credits';
+export type Panel = null | 'lines' | 'fleet' | 'shop' | 'build' | 'finance' | 'alerts' | 'career' | 'settings' | 'editor' | 'line' | 'place' | 'vehicle' | 'credits' | 'events';
 export interface Sprite {
   w: number;
   h: number;
@@ -78,6 +79,13 @@ class Game {
   /** the timetable follows demand until the player changes it */
   autoPlan = $state(true);
   busy = $state(0);
+  /** ideas from the adviser: changes to this line, whole new train lines, and where people at the last stop go */
+  tips = $state.raw<Tip[] | null>(null);
+  tipsBusy = $state(false);
+  proposals = $state.raw<Proposal[] | null>(null);
+  partners = $state.raw<{ id: string; name: string; pax: number }[]>([]);
+  /** the editor shows everything, or only what is needed while choosing stops */
+  details = $state(false);
   /** show today's residents and jobs on the map */
   heat = $state(false);
   networkOn = $state(true);
@@ -85,6 +93,9 @@ class Game {
   picking = $state<string[] | null>(null);
   flyTo: (at: LngLat, zoom?: number) => void = () => {};
   fit: (pts: LngLat[]) => void = () => {};
+  /** show enough of the map to choose stops for this kind of line */
+  survey: (mode: Mode) => void = () => {};
+  center: () => LngLat | null = () => null;
   /** like fit, but leaves the map alone when all of it is already in good view */
   reveal: (pts: LngLat[]) => void = () => {};
 
@@ -162,7 +173,11 @@ class Game {
       const min = Math.floor(e.data.min);
       if (this.min !== min) this.min = min;
     } else if (e.ev === 'net') this.net = e.data;
-    else if (e.ev === 'state') this.s = e.data;
+    else if (e.ev === 'state') {
+      const known = this.s?.company.name === e.data.company.name ? new Set(this.s.events.map((x) => x.id)) : null;
+      this.s = e.data;
+      if (known) for (const x of e.data.events) if (!known.has(x.id)) this.toast(t('event.new', { x: this.eventName(x) }), 'good');
+    }
     else if (e.ev === 'save') void save(AUTO, e.data).catch(() => this.toast(t('err.save'), 'bad'));
     else if (e.ev === 'alert') {
       if (e.data.pause || !this.alert) this.alert = e.data.id;
@@ -170,6 +185,9 @@ class Game {
     }
   }
 
+  eventName(e: { kind: string; key?: string; city: string }) {
+    return t(`event.${e.key ?? e.kind}`, { city: e.city });
+  }
   toast(text: string, tone: 'good' | 'bad' | 'info' = 'info') {
     const id = this.seq++;
     this.toasts = [...this.toasts.slice(-2), { id, text, tone }];
@@ -236,12 +254,19 @@ class Game {
     this.forecast = this.quote = null;
     this.autoCount = this.autoPlan = true;
     this.picked = false;
+    this.tips = this.proposals = null;
+    this.partners = [];
+    this.details = innerWidth > 820;
     this.panel = 'editor';
+    this.survey(mode);
   }
   async editLine(id: string) {
     const d = await this.call('draft', id);
     this.draft = { ...d, newStops: [] };
     this.autoCount = this.autoPlan = false;
+    this.tips = this.proposals = null;
+    this.partners = [];
+    this.details = innerWidth > 820;
     this.panel = 'editor';
     await this.refreshDraft();
   }
@@ -249,6 +274,8 @@ class Game {
     this.draft = null;
     this.ghosts = [];
     this.forecast = this.quote = null;
+    this.tips = this.proposals = null;
+    this.partners = [];
     if (this.panel === 'editor') this.panel = null;
   }
 
@@ -359,6 +386,64 @@ class Game {
     }
   }
 
+  /** Train lines that would earn well around the middle of the map. */
+  async proposeTrains() {
+    const d = this.draft;
+    if (!d) return;
+    const at = this.center() ?? [this.s.company.lon, this.s.company.lat];
+    this.busy++;
+    try {
+      const r = await this.call('propose', at[1], at[0], d);
+      if (this.draft !== d) return;
+      this.proposals = r;
+      this.fit(r.flatMap((p) => p.stops.map((x) => this.pos(x))).filter((p): p is LngLat => !!p));
+    } catch {
+      /* a newer question took over */
+    } finally {
+      this.busy--;
+    }
+  }
+  async takeProposal(p: Proposal) {
+    const d = this.draft;
+    if (!d) return;
+    this.proposals = null;
+    d.stops = [...p.stops];
+    this.fit(p.stops.map((x) => this.pos(x)).filter((q): q is LngLat => !!q));
+    await this.refreshDraft();
+  }
+  private async advise() {
+    const d = this.draft;
+    if (!d) return;
+    const run = this.calc;
+    this.partners = [];
+    try {
+      if (d.mode === 'train' && d.stops.length === 1) {
+        const r = await this.call('partners', d.stops);
+        if (this.draft === d && run === this.calc) this.partners = r;
+      } else if (d.stops.length > 1) {
+        this.tipsBusy = true;
+        const r = await this.call('improve', d);
+        if (this.draft === d && run === this.calc) this.tips = r;
+      }
+    } catch {
+      /* a newer question took over */
+    } finally {
+      if (run === this.calc) this.tipsBusy = false;
+    }
+  }
+  /** Put a piece of advice into the line editor, where the player sees the costs before paying. */
+  async useTip(tip: Tip, line?: string) {
+    if (line) await this.editLine(line);
+    const d = this.draft;
+    if (!d) return;
+    this.tips = null;
+    // for a line that exists the advice is complete; a new one keeps following the demand
+    const p = $state.snapshot(tip.patch) as Tip['patch'];
+    Object.assign(d, d.id ? p : { ...(p.stops ? { stops: p.stops } : {}), ...(p.fare ? { fare: p.fare } : {}), ...(tip.key === 'plan' ? p : {}) });
+    if (p.stops) this.reveal(p.stops.map((x) => this.pos(x)).filter((q): q is LngLat => !!q));
+    await this.refreshDraft();
+  }
+
   /** the player chose the vehicle */
   picked = false;
   private calc = 0;
@@ -367,6 +452,9 @@ class Game {
     const d = this.draft;
     if (!d) return;
     const run = ++this.calc;
+    this.tips = null;
+    this.tipsBusy = false;
+    if (d.stops.length) this.proposals = null;
     const stale = () => run !== this.calc || this.draft !== d;
     this.busy++;
     try {
@@ -377,6 +465,7 @@ class Game {
       }
       if (d.stops.length < 2) {
         this.forecast = this.quote = null;
+        void this.advise();
         return;
       }
       if (this.autoPlan && !d.id) {
@@ -405,6 +494,7 @@ class Game {
     } finally {
       this.busy--;
     }
+    if (!stale()) void this.advise();
   }
   async commit() {
     const d = this.draft;

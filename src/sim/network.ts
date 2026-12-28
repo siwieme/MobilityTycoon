@@ -1,6 +1,6 @@
 import { greatCircle, haversineKm } from '../core/geo';
 import { MinHeap } from '../core/util';
-import type { GameState, Line, Mode, VehicleType } from '../core/types';
+import type { GameState, Line, Mode, TravelEvent, VehicleType } from '../core/types';
 import { Demand, VOT, altCost, choose } from './demand';
 import { LOCAL_TRANSFER, baseFare } from './fares';
 import { CUM, DWELL, TURN, headwayAt, slots, vehiclesNeeded, waitFor, type DemandKind } from './schedule';
@@ -75,10 +75,14 @@ export interface Itin {
   alt: number;
   cost: number;
   legs: ItinLeg[];
-  /** people per weekday choosing us */
+  /** people per weekday choosing us, and the same without temporary events */
   daily: number;
+  base: number;
   sat: number;
   sun: number;
+  /** the event that brings part of them, and which part */
+  ev?: TravelEvent | null;
+  extra?: number;
   /** waiting at the first stop after missing a full vehicle */
   w: number;
   last: number;
@@ -199,6 +203,8 @@ interface Reach {
 export class Network {
   rts = new Map<string, LineRt>();
   itins: Itin[] = [];
+  /** temporary events: more people between two places. Forecasts leave them out. */
+  boost: ((it: Itin) => [number, TravelEvent | null]) | null = null;
   /** trains per hour per edge */
   use = new Map<number, number>();
   private ids: string[] = [];
@@ -427,7 +433,7 @@ export class Network {
       const legs = this.legsTo(reach[o], d);
       if (!legs.length) return;
       out.push({
-        o: P[o].id, d: P[d].id, kind, pool, alt, cost, legs, daily: 0, w: 0, last: now,
+        o: P[o].id, d: P[d].id, kind, pool, alt, cost, legs, daily: 0, base: 0, w: 0, last: now,
         sat: week?.[0] ?? (kind === 'air' ? 0.95 : 0.72), sun: week?.[1] ?? (kind === 'air' ? 1.05 : 0.5),
       });
     };
@@ -490,7 +496,11 @@ export class Network {
         cost += (1 - ln.punct) * 14 + Math.max(0, ln.crowd - 0.85) * 0.5 * Math.min(40, rideMin(l, from, to));
         fame = Math.min(fame, ln.fame);
       }
-      it.daily = it.pool * choose(it.kind, cost, it.alt) * fame * rep * this.s.diff.demand;
+      it.base = it.pool * choose(it.kind, cost, it.alt) * fame * rep * this.s.diff.demand;
+      const [x, ev] = this.boost ? this.boost(it) : [1, null];
+      it.daily = it.base * x;
+      it.ev = ev;
+      it.extra = 1 - 1 / x;
     }
   }
 }

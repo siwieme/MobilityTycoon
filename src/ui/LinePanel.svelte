@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { game } from '../core/game.svelte.ts';
   import { dur, money, num, pct, signed, t } from '../core/i18n.svelte.ts';
   import type { Expect } from '../core/protocol';
   import type { Plan, Response } from '../core/types';
+  import type { Tip } from '../sim/advice';
+  import Tips from './Tips.svelte';
   import Badge from './Badge.svelte';
   import Icon from './Icon.svelte';
   import Bars from './Bars.svelte';
@@ -16,6 +19,25 @@
   const groups = $derived(Object.entries(Object.groupBy(mine, (x) => x.type)));
   let exp = $state.raw<Expect | null>(null);
   let sure = $state(false);
+  let tips = $state.raw<Tip[] | null>(null);
+  let asking = $state(false);
+  const recent = $derived((l?.hist ?? []).slice(-7).reduce((a, x) => a + x.rev - x.cost, 0));
+  const leftBehind = $derived((h?.left ?? 0) / Math.max(1, (h?.pax ?? 0) + (h?.left ?? 0)));
+  async function ask() {
+    if (!game.lineId || asking) return;
+    asking = true;
+    try {
+      tips = await game.call('improve', await game.call('draft', game.lineId));
+    } catch {
+      tips = null;
+    } finally {
+      asking = false;
+    }
+  }
+  // a line that loses money gets advice without asking
+  $effect(() => {
+    if (h && untrack(() => recent < 0 && !tips)) void untrack(ask);
+  });
   let adding = $state(false);
 
   $effect(() => {
@@ -43,6 +65,13 @@
       <div><b class="n">{pct(l.fame)}</b><span>{t('line.fame')}</span></div>
     </div>
     {#if l.hist.length > 1}<Bars data={l.hist.slice(-40).map((x, i, a) => ({ day: Math.floor(game.min / 1440) - a.length + i, v: x.rev - x.cost }))} />{/if}
+    <div class="stack">
+      {#if exp && exp.profit > 0 && h && h.rev < h.cost && l.fame < 0.9}<p class="note">{t('tip.wait', { pct: pct(l.fame), x: signed(exp.profit) })}</p>{/if}
+      {#if leftBehind > 0.08}<p class="note warn">{t('tip.full', { n: num(Math.round(h?.left ?? 0)) })}</p>{/if}
+      {#if tips?.length}<Tips {tips} line={l.id} />
+      {:else if tips}<p class="note">{t(recent < 0 ? 'tip.none.bad' : 'tip.none')}</p>
+      {:else}<button class="btn sm" disabled={asking} onclick={ask}><Icon name="idea" size={18} color="var(--go)" />{t(asking ? 'tip.busy' : 'tip.ask')}</button>{/if}
+    </div>
     <div class="row wrap">
       <button class="btn sm" onclick={() => game.editLine(l.id)}>{t('line.edit')}</button>
       <button class="btn sm" onclick={() => game.do('setLine', l.id, { paused: !l.paused })}>{t(l.paused ? 'line.resume' : 'line.pause')}</button>

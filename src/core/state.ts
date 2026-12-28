@@ -4,11 +4,21 @@ export const START_YEAR = 2026;
 export const DAY = 1440;
 
 export const DIFFS: Record<'relaxed' | 'normal' | 'hard' | 'realistic', Difficulty> = {
-  relaxed: { id: 'relaxed', cash: 40e6, demand: 1.25, cost: 0.85, comp: 0.9, incidents: 0.5, severity: 0.7, decide: 180, subsidy: 1.3, loanRate: 0.03 },
-  normal: { id: 'normal', cash: 25e6, demand: 1, cost: 1, comp: 1, incidents: 1, severity: 1, decide: 120, subsidy: 1, loanRate: 0.045 },
+  relaxed: { id: 'relaxed', cash: 40e6, demand: 1.5, cost: 0.75, comp: 0.82, incidents: 0.5, severity: 0.7, decide: 180, subsidy: 1.5, loanRate: 0.03 },
+  normal: { id: 'normal', cash: 25e6, demand: 1.05, cost: 0.95, comp: 0.95, incidents: 1, severity: 1, decide: 120, subsidy: 1, loanRate: 0.045 },
   hard: { id: 'hard', cash: 14e6, demand: 0.9, cost: 1.1, comp: 1.08, incidents: 1.7, severity: 1.3, decide: 75, subsidy: 0.85, loanRate: 0.06 },
   realistic: { id: 'realistic', cash: 18e6, demand: 0.85, cost: 1.15, comp: 1.12, incidents: 2.2, severity: 1.4, decide: 60, subsidy: 0.9, loanRate: 0.055 },
 };
+
+/** How many people already know a line on its first day. */
+export const FAME0: Record<Difficulty['id'], number> = { relaxed: 0.8, normal: 0.6, hard: 0.5, realistic: 0.45, custom: 0.6 };
+
+/** Bring a game saved by an earlier version up to date: today's balance for the standard levels, and fields that are new. */
+export function modernize(s: GameState): GameState {
+  if (s.diff.id !== 'custom') s.diff = { ...DIFFS[s.diff.id] };
+  s.events ??= [];
+  return s;
+}
 
 export const emptyDay = (): DayStat => ({ pax: 0, rev: 0, cost: 0, left: 0, trips: 0, late: 0 });
 export const emptyLedger = (day: number): LedgerDay => ({
@@ -38,7 +48,7 @@ export function newGame(o: NewGameOptions): GameState {
     // Monday 5 January 2026, 05:00
     cash: o.diff.cash, loan: 0, rep: 50, min: 4 * DAY + 300, uid: 1,
     licences: o.mode === 'free' ? [] : [o.cc],
-    concessions: [], stops: [], presence: {}, gates: {}, depots: [], vehicles: [], lines: [], growth: {}, disruptions: [], seenLive: [], liveHit: { trains: -1e9, roads: -1e9 },
+    concessions: [], stops: [], presence: {}, gates: {}, depots: [], vehicles: [], lines: [], growth: {}, disruptions: [], events: [], seenLive: [], liveHit: { trains: -1e9, roads: -1e9 },
     weather: {}, infra: {}, links: [], projects: [], goals: [], contracts: [], ledger: [], today: emptyLedger(4),
     totals: { pax: 0, transfers: 0, modes: {}, solved: 0 }, news: [],
   };

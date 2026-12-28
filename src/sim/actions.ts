@@ -1,11 +1,11 @@
 import { haversineKm } from '../core/geo';
-import { emptyDay, nextId } from '../core/state';
+import { FAME0, emptyDay, nextId } from '../core/state';
 import { clamp } from '../core/util';
 import type { CityStop, DepotKind, EdgeUpgrade, Line, Mode, NewLink, Plan, Project, Response, RoadLeg, VehicleType } from '../core/types';
 import { depotKind } from '../core/types';
 import { DEPOT_COST, DEPOT_ROOM, GATE_TURNS, LICENCE, LICENCE_REP, concessionCost, creditLimit, depotUpgrade, gateCost, leaseDay, leaseDeposit, parked, resale, room, stationCost } from './economy';
-import { AIR_NAV, CREW, STOP_FEE, SUBSIDY, TRACK_FEE, landingFee } from './fares';
-import { Network, compileLine, type LineRt } from './network';
+import { AIR_NAV, CREW, STOP_FEE, RAIL_SUPPORT_PAX, SUBSIDY, TRACK_FEE, landingFee, railSupport } from './fares';
+import { Network, compileLine, rideKm, type LineRt } from './network';
 import { DWELL, shareOfDay, slots } from './schedule';
 import type { Sim } from './sim';
 import type { Edge } from './world';
@@ -49,7 +49,11 @@ export interface Forecast {
   legs: { km: number; min: number }[];
   pax: number;
   left: number;
+  /** everybody who makes these trips, by any means */
+  market: number;
   rev: number;
+  /** public service payment, part of rev */
+  support: number;
   running: number;
   crew: number;
   access: number;
@@ -110,16 +114,19 @@ export function estimate(sim: Sim, net: Network, rt: LineRt, lease = false, as: 
   let rev = 0;
   let left = 0;
   let peak = 0;
+  let support = 0;
   // work in blocks of three hours: people shift a little when a vehicle is full
   for (let h = 0; h < 24; h += 3) {
     const cap = (per[h] + per[h + 1] + per[h + 2]) * share * rt.cap;
     const load = [new Float64Array(n), new Float64Array(n)];
     let want = 0;
     let money = 0;
+    let sup = 0;
     for (const { it, l } of mine) {
-      const x = it.daily * shareOfDay(it.kind, h * 60, h * 60 + 180);
+      const x = it.base * shareOfDay(it.kind, h * 60, h * 60 + 180);
       want += x;
       money += x * l.fare;
+      if (rt.mode === 'train') sup += x * railSupport(rideKm(as, l.from, l.to));
       const d = load[l.from < l.to ? 0 : 1];
       for (let i = Math.min(l.from, l.to); i < Math.max(l.from, l.to); i++) d[i] += x;
     }
@@ -129,14 +136,17 @@ export function estimate(sim: Sim, net: Network, rt: LineRt, lease = false, as: 
     pax += want * f;
     left += want * (1 - f);
     rev += money * f;
+    support += sup * f;
   }
+  support *= Math.min(1, RAIL_SUPPORT_PAX / Math.max(pax, 1)) * sim.s.diff.subsidy;
   if (rt.mode === 'bus' || rt.mode === 'tram') {
     const part = rt.line.stops.filter((id) => {
       const st = sim.world.places.get(id)?.stop;
       return st && (rt.line.id === '~draft' || as.line.id === '~draft' || sim.s.concessions.includes(`${st.cc}:${st.city}`));
     }).length / rt.line.stops.length;
-    rev += pax * part * SUBSIDY * sim.s.diff.subsidy;
+    support = pax * part * SUBSIDY * sim.s.diff.subsidy;
   }
+  rev += support;
   const km = rt.legs.reduce((a, l) => a + l.km, 0);
   const avg = (g: (t: VehicleType) => number) => (rt.types.length ? rt.types.reduce((a, t) => a + g(t), 0) / rt.types.length : 0);
   const running = trips * km * avg((t) => t.km) * c;
@@ -150,7 +160,7 @@ export function estimate(sim: Sim, net: Network, rt: LineRt, lease = false, as: 
   const upkeep = rt.have * avg((t) => t.maint * c + (lease ? leaseDay(t) : 0));
   return {
     ok: rt.ok, err: rt.err, errArgs: rt.errArgs, need: rt.need, have: rt.have, cycle: rt.cycle, run: rt.run, km,
-    legs: rt.legs.map((l) => ({ km: l.km, min: l.min })), pax, left, rev, running, crew, access, upkeep,
+    legs: rt.legs.map((l) => ({ km: l.km, min: l.min })), pax, left, market: new Set(mine.map((x) => x.it)).values().reduce((a, x) => a + x.pool, 0) * sim.s.diff.demand, rev, support, running, crew, access, upkeep,
     profit: rev - running - crew - access - upkeep, peak, trips,
   };
 }
@@ -286,15 +296,17 @@ export class Actions {
   recommend(d: Draft): Suggestion[] {
     return this.withStops(d, () => this.compare(d, null));
   }
-  private compare(d: Draft, only: string | null): Suggestion[] {
+  private compare(d: Draft, only: string | null, unfit = new Set<string>()): Suggestion[] {
     const line = this.draftLine(d);
-    const all = [...this.w.types.values()].filter((t) => t.kind === d.mode && (!only || t.id === only));
+    const all = [...this.w.types.values()].filter((t) => t.kind === d.mode && (!only || t.id === only) && !unfit.has(t.id));
     const none = (t: VehicleType, rt: LineRt): Suggestion => ({ type: t.id, ok: false, err: rt.err, need: rt.need, pax: 0, profit: 0, cost: 0, payback: Infinity, afford: false });
     const rts = all.map((t) => {
       const one = compileLine(this.w, line, [t], 1);
       const n = one.need;
       return { t, rt: n === 1 ? one : compileLine(this.w, line, new Array(n).fill(t), n) };
     });
+    // what cannot run here now cannot run here on another timetable either
+    for (const { t, rt } of rts) if (!rt.ok) unfit.add(t.id);
     const good = rts.filter((x) => x.rt.ok).sort((a, b) => a.rt.run - b.rt.run);
     if (!good.length) return rts.map(({ t, rt }) => none(t, rt));
     // vehicles that are about as fast attract about as many people: work out each group once
@@ -324,11 +336,12 @@ export class Actions {
     return this.withStops(d, () => {
       let best: { type: string; plan: Plan; count: number } | null = null;
       let bw = -Infinity;
+      const unfit = new Set<string>();
       const list = PLANS[d.mode];
       const test = (i: number) => {
         const [peak, day, eve] = list[i];
         const plan = { ...d.plan, peak, day, eve };
-        const x = this.compare({ ...d, plan }, d.type).find((y) => y.ok);
+        const x = this.compare({ ...d, plan }, d.type, unfit).find((y) => y.ok);
         if (!x) return false;
         const w = worth(x) - (x.afford ? 0 : 1e6 + x.cost);
         if (w <= bw) return false;
@@ -349,7 +362,7 @@ export class Actions {
   }
   private total(net: Network, skip: string) {
     let n = 0;
-    for (const it of net.itins) for (const l of it.legs) if (l.l.line.id !== skip) n += it.daily;
+    for (const it of net.itins) for (const l of it.legs) if (l.l.line.id !== skip) n += it.base;
     return n;
   }
 
@@ -382,7 +395,7 @@ export class Actions {
     } else {
       line = {
         id: nextId(s, 'l'), mode: d.mode, name: d.name, color: d.color, stops: d.stops, road: d.road, plan: d.plan, fare: d.fare,
-        openedDay: Math.floor(s.min / 1440), fame: 0.5, punct: 0.92, crowd: 0.4, today: emptyDay(), hist: [], slotF: -1, slotB: -1, standing: 'wait',
+        openedDay: Math.floor(s.min / 1440), fame: FAME0[s.diff.id], punct: 0.92, crowd: 0.4, today: emptyDay(), hist: [], slotF: -1, slotB: -1, standing: 'wait',
       };
       s.lines.push(line);
     }

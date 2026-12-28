@@ -22,5 +22,9 @@ export const CREW: Record<Mode, number> = { train: 1.7, tram: 0.62, bus: 0.56, c
 export const STOP_FEE: Record<Mode, number> = { train: 5, tram: 0, bus: 0, coach: 3, plane: 0 };
 export const landingFee = (cap: number) => 280 + 6.5 * cap;
 export const AIR_NAV = 0.7;
+/** Public service payment for regional trains: per passenger on rides up to REGIONAL km, for the first passengers of the day on every line. */
+export const REGIONAL = 100;
+export const RAIL_SUPPORT_PAX = 2500;
+export const railSupport = (km: number) => (km <= REGIONAL ? 1 + 0.035 * km : 0);
 /** Public service payment per city passenger. */
 export const SUBSIDY = 0.95;

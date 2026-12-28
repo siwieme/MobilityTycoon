@@ -10,6 +10,8 @@ Free hobby project. Not affiliated with any operator, manufacturer or other game
 - **Real demand.** Belgian stations use the NMBS 2025 counts, France, Switzerland and Britain their published counts per station, flights Eurostat's numbers per route. Other countries are estimated and scaled to national totals.
 - **Any city.** Streets, buildings, stops and tram tracks come straight from the map.
 - **Disruptions you solve yourself.** Simulated, or from live feeds: detour, replacement buses, turn back early, fewer services, cancel or wait.
+- **Advice when you want it.** Suggested train and bus lines, where people want to go, and what would make a line earn more.
+- **Travel events.** Festivals, matches and fairs bring extra travellers for a few days; advertise or hire vehicles to profit.
 - **Career and free play**, four difficulty levels and your own settings. English and Dutch.
 
 ## Run it
