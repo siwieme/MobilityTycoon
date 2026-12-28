@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { placeFor } from '../src/core/move';
+import { fromText, placeFor, toText } from '../src/core/move';
+import { game } from '../src/sim/fixture';
 import { checkState, type SaveMeta } from '../src/core/save';
 
 const m = (key: string, company = key, min = 1, savedAt = 1): SaveMeta => ({ key, company, color: '#fff', mode: 'career', min, cash: 0, lines: 1, savedAt });
@@ -18,4 +19,22 @@ it('does not copy a game twice, but does take a newer version of it', () => {
 });
 it('refuses things that are not a game', () => {
   for (const x of [null, 3, {}, { v: 1, lines: [], vehicles: [] }]) expect(() => checkState(x)).toThrow('badfile');
+});
+it('carries games as text, also when a chat app adds words or line breaks', async () => {
+  const x = { mobility: 'games', games: [{ key: 'auto', savedAt: 5, state: { ...game(), company: { ...game().company, name: 'Café Ü 🚆' } } }], lang: 'nl', tut: '1' };
+  const text = await toText(x);
+  const back = JSON.parse(JSON.stringify(x));
+  expect(await fromText(text)).toEqual(back);
+  expect(await fromText(`My games: ${text.replace(/.{76}/g, '$&\n')}\n`)).toEqual(back);
+});
+it('says so when the clipboard holds something else', async () => {
+  for (const t of ['', 'hello', 'MOBILITY1:', 'MOBILITY1:abc', await toText({ mobility: 'games', games: [{ state: {} }] }), (await toText({ a: 1 })).slice(0, -6)]) await expect(fromText(t)).rejects.toThrow('nogames');
+});
+it('carries a big game too', async () => {
+  const g = game();
+  const noise = Array.from({ length: 60_000 }, (_, i) => Math.sin(i) * 1e6);
+  const x = { mobility: 'games', games: [{ key: 'm1', savedAt: 5, state: { ...g, noise } }], lang: null, tut: null };
+  const text = await toText(x);
+  expect(text.length).toBeGreaterThan(400_000);
+  expect(await fromText(text)).toEqual(JSON.parse(JSON.stringify(x)));
 });

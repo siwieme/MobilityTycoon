@@ -35,7 +35,7 @@ npm run dev
 
 Most sources can be read by the browser directly. NS, NDW, DGT, Bison Futé and airport reports (METAR) cannot, so they go through the small helper in `worker/`. The dev server has it built in. `npm run deploy` puts the game and the helper on one Cloudflare address, with the helper under `/feeds`. Without the helper, or when a source is down, the game simulates disruptions there instead.
 
-The game's earlier addresses (`mobility-tycoon` and `train-tram-bus-plane-tycoon` on `workers.dev`) stay online with a button that moves saved games to the current one. `npm run deploy` updates the first, `npm run deploy:old` the second.
+The game's earlier addresses (`mobility-tycoon` and `train-tram-bus-plane-tycoon` on `workers.dev`) stay online with a button that moves saved games to the current one. An app on an iPhone's home screen has its own storage, so games can also be copied and pasted on the start screen. `npm run deploy` updates the first, `npm run deploy:old` the second.
 
 ## Layout
 

@@ -6,7 +6,7 @@
   import { COUNTRIES, LINE_COLORS } from '../core/config';
   import { onMount } from 'svelte';
   import { NEW_ADDRESS } from '../core/config';
-  import { atOldAddress, receiveGames, sendGames } from '../core/move';
+  import { atOldAddress, gamesAsText, gamesFromText, ownStorage, receiveGames, sendGames } from '../core/move';
   import { AUTO, PREV, exportFile, keepRunning, list, load, parseFile, remove, type SaveMeta } from '../core/save';
   import Icon from './Icon.svelte';
 
@@ -39,13 +39,53 @@
   let moving = $state<'' | 'busy' | 'failed'>('');
   let sent = $state(-1);
   let moved = $state(-1);
-  onMount(() =>
-    receiveGames((n, l) => {
-      moved = n;
-      if (l === 'en' || l === 'nl') setLang(l);
-      void list().then((x) => (saves = x));
-    }),
-  );
+  const own = ownStorage();
+  /** all games as text, ready to be copied */
+  let text = $state('');
+  let copied = $state(false);
+  let pasting = $state(false);
+  let pasted = $state('');
+  function arrived(n: number, l: string | null) {
+    moved = n;
+    err = '';
+    if (l === 'en' || l === 'nl') setLang(l);
+    void list().then((x) => (saves = x));
+  }
+  onMount(() => receiveGames(arrived));
+  $effect(() => {
+    copied = false;
+    if (saves.length) void gamesAsText().then((x) => (text = x), () => (text = ''));
+    else text = '';
+  });
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      err = t('err.copy');
+    }
+  }
+  async function paste(from?: string) {
+    let x = from;
+    if (x === undefined) {
+      try {
+        x = await navigator.clipboard.readText();
+      } catch {
+        // not allowed: a field to paste into by hand
+        pasting = true;
+        return;
+      }
+    }
+    try {
+      const r = await gamesFromText(x);
+      pasting = false;
+      pasted = '';
+      arrived(r.n, r.lang);
+    } catch {
+      moved = -1;
+      err = t('err.nogames');
+    }
+  }
   async function move() {
     moving = 'busy';
     try {
@@ -103,11 +143,13 @@
   const SL = [['cash', 2e6, 200e6, 1e6], ['demand', 0.5, 2, 0.05], ['cost', 0.5, 2, 0.05], ['comp', 0.7, 1.5, 0.05], ['incidents', 0, 4, 0.1]] as const;
 </script>
 
+{#snippet copier(main: boolean)}<button class="btn" class:go={main} disabled={!text} onclick={copy}>{t(copied ? 'move.copiedShort' : 'move.copy')}</button>{/snippet}
+
 <div class="scrim">
   <div class="box" class:new={step === 'new'}>
     <header>
       <div class="stripes" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <h1>Mobility<br />Tycoon</h1>
+      <h1>Mobility<br />{' '}Tycoon</h1>
       {#if step === 'home'}<p class="soft">{t('app.tagline')}</p>{/if}
       <div class="seg lang"><button class:on={lang() === 'en'} onclick={() => setLang('en')}>EN</button><button class:on={lang() === 'nl'} onclick={() => setLang('nl')}>NL</button></div>
     </header>
@@ -118,9 +160,11 @@
           <b>{t('move.title')}</b>
           {#if sent >= 0}<p class="small good">{t('move.sent', { n: sent })}</p>
           {:else if saves.length}
-            <p class="small soft">{t('move.text')}</p>
+            <p class="small soft">{t(own ? 'move.app' : 'move.text')}</p>
+            {#if own}{@render copier(true)}{:else}
             <button class="btn go" disabled={moving === 'busy'} onclick={move}>{t(moving === 'busy' ? 'move.busy' : 'move.button', { n: saves.length })}</button>
             {#if moving === 'failed'}<p class="small bad">{t('move.failed')}</p><button class="btn sm" onclick={files}>{t('move.files')}</button>{/if}
+            {/if}
           {/if}
           <a class="small" href={NEW_ADDRESS}>{NEW_ADDRESS.replace('https://', '')}</a>
         </div>
@@ -142,6 +186,14 @@
           {/each}
         {/if}
         <label class="btn ghost">{t('menu.import')}<input type="file" accept=".json" onchange={file} hidden /></label>
+        <h3 class="gap">{t('move.between')}</h3>
+        <p class="small soft">{t('move.betweenText')}</p>
+        <div class="pick2">
+          {#if saves.length && !(old && own)}{@render copier(false)}{/if}
+          <button class="btn" class:go={own && !saves.length && !old} onclick={() => paste()}>{t('move.paste')}</button>
+        </div>
+        {#if copied}<p class="small good">{t('move.copied')}</p>{/if}
+        {#if pasting}<textarea rows="3" aria-label={t('move.pasteHere')} placeholder={t('move.pasteHere')} bind:value={pasted} oninput={() => pasted.length > 20 && paste(pasted)}></textarea>{/if}
         {#if err}<p class="note bad">{err}</p>{/if}
       </div>
     {:else}
@@ -197,6 +249,7 @@
   .big { min-height: 52px; font-size: 1.1rem; }
   .mid { text-align: center; } .gap { margin-top: 12px; }
   .moved { gap: 9px; padding: 14px; border-radius: var(--r); background: var(--raise); box-shadow: inset 0 0 0 1px var(--go); } .moved a { color: var(--go); overflow-wrap: anywhere; }
+  textarea { width: 100%; resize: none; font-size: 16px; }
   .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
   .pick2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
