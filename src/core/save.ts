@@ -42,8 +42,9 @@ async function tx<T>(mode: IDBTransactionMode, f: (t: IDBTransaction) => IDBRequ
   }
 }
 
-export async function save(key: string, s: GameState) {
-  const m: SaveMeta = { key, company: s.company.name, color: s.company.color, mode: s.mode, min: s.min, cash: s.cash, lines: s.lines.length, savedAt: Date.now() };
+export const save = (key: string, s: GameState) => put(key, s, Date.now());
+export async function put(key: string, s: GameState, savedAt: number) {
+  const m: SaveMeta = { key, company: s.company.name, color: s.company.color, mode: s.mode, min: s.min, cash: s.cash, lines: s.lines.length, savedAt };
   await tx('readwrite', (t) => {
     t.objectStore('state').put(s, key);
     t.objectStore('meta').put(m, key);
@@ -72,8 +73,9 @@ export function exportFile(s: GameState) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-export function parseFile(text: string): GameState {
-  const s = JSON.parse(text) as GameState;
+export const parseFile = (text: string): GameState => checkState(JSON.parse(text));
+export function checkState(x: unknown): GameState {
+  const s = x as GameState;
   if (s?.v !== 1 || !Array.isArray(s.lines) || !Array.isArray(s.vehicles) || typeof s.cash !== 'number' || !s.company) throw new Error('badfile');
   return s;
 }

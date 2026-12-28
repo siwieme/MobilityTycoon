@@ -4,7 +4,10 @@
   import { DIFFS, newGame } from '../core/state';
   import type { Difficulty } from '../core/types';
   import { COUNTRIES, LINE_COLORS } from '../core/config';
-  import { AUTO, PREV, keepRunning, list, load, parseFile, remove, type SaveMeta } from '../core/save';
+  import { onMount } from 'svelte';
+  import { NEW_ADDRESS } from '../core/config';
+  import { atOldAddress, receiveGames, sendGames } from '../core/move';
+  import { AUTO, PREV, exportFile, keepRunning, list, load, parseFile, remove, type SaveMeta } from '../core/save';
   import Icon from './Icon.svelte';
 
   let step = $state<'home' | 'new'>('home');
@@ -32,6 +35,32 @@
   const ideas = $derived(IDEAS.map((n) => game.data.cities.find((c) => c[0] === n)).filter((c) => !!c));
 
   $effect(() => void list().then((l) => (saves = l), () => {}));
+  const old = atOldAddress();
+  let moving = $state<'' | 'busy' | 'failed'>('');
+  let moved = $state(-1);
+  onMount(() =>
+    receiveGames((n, l) => {
+      moved = n;
+      if (l === 'en' || l === 'nl') setLang(l);
+      void list().then((x) => (saves = x));
+    }),
+  );
+  async function move() {
+    moving = 'busy';
+    try {
+      moved = await sendGames();
+      moving = '';
+    } catch {
+      moving = 'failed';
+    }
+  }
+  async function files() {
+    for (const m of saves) {
+      const s = await load(m.key);
+      if (s) exportFile(s);
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
   const auto = $derived(saves.find((s) => s.key === AUTO));
 
   async function go(key: string) {
@@ -83,12 +112,24 @@
     </header>
 
     {#if step === 'home'}
+      {#if old}
+        <div class="moved stack">
+          <b>{t('move.title')}</b>
+          {#if moved >= 0}<p class="small good">{t('move.sent', { n: moved })}</p>
+          {:else if saves.length}
+            <p class="small soft">{t('move.text')}</p>
+            <button class="btn go" disabled={moving === 'busy'} onclick={move}>{t(moving === 'busy' ? 'move.busy' : 'move.button', { n: saves.length })}</button>
+            {#if moving === 'failed'}<p class="small bad">{t('move.failed')}</p><button class="btn sm" onclick={files}>{t('move.files')}</button>{/if}
+          {/if}
+          <a class="small" href={NEW_ADDRESS}>{NEW_ADDRESS.replace('https://', '')}</a>
+        </div>
+      {:else if moved >= 0}<p class="note good">{t(moved ? 'move.arrived' : 'move.already', { n: moved })}</p>{/if}
       <div class="stack">
         {#if auto}
-          <button class="btn go big" disabled={busy} onclick={() => go(AUTO)}><Icon name="play" size={18} />{t('menu.continue')}</button>
+          <button class="btn big" class:go={!old} disabled={busy} onclick={() => go(AUTO)}><Icon name="play" size={18} />{t('menu.continue')}</button>
           <p class="small soft mid">{auto.company}, {date(auto.min)}, {money(auto.cash)}</p>
         {/if}
-        <button class="btn big" class:go={!auto} onclick={() => (step = 'new')}>{t('menu.new')}</button>
+        <button class="btn big" class:go={!auto && !old} onclick={() => (step = 'new')}>{t('menu.new')}</button>
         {#if saves.length > (auto ? 1 : 0)}
           <h3 class="gap">{t('menu.load')}</h3>
           {#each saves.filter((s) => s.key !== AUTO) as s (s.key)}
@@ -153,6 +194,7 @@
   .stripes i:nth-child(2) { background: var(--tram); } .stripes i:nth-child(3) { background: var(--bus); } .stripes i:nth-child(4) { background: var(--plane); }
   .big { min-height: 52px; font-size: 1.1rem; }
   .mid { text-align: center; } .gap { margin-top: 12px; }
+  .moved { gap: 9px; padding: 14px; border-radius: var(--r); background: var(--raise); box-shadow: inset 0 0 0 1px var(--go); } .moved a { color: var(--go); overflow-wrap: anywhere; }
   .dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
   .pick2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

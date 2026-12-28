@@ -1,6 +1,6 @@
 {
   // the game (dist/) and its live-feed helper (/feeds/*) on one address
-  "name": "train-tram-bus-plane-tycoon",
+  "name": "mobility-tycoon",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,

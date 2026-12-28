@@ -1,5 +1,5 @@
 {
-  "name": "train-tram-bus-plane-tycoon",
+  "name": "mobility-tycoon",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "data": "python3 tools/build_data.py",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:old": "npm run build && wrangler deploy --name train-tram-bus-plane-tycoon"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",
