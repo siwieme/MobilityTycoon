@@ -12,6 +12,7 @@ import { AIR_NAV, CREW, STOP_FEE, RAIL_SUPPORT_PAX, SUBSIDY, TRACK_FEE, landingF
 import { Network, arrivals, headwayNow, rideKm, type Group, type Itin, type LegRt, type LineRt } from './network';
 import { DWELL, ON_TIME, TURN, nextSlot } from './schedule';
 import { adShare, isFree } from './popular';
+import { announce } from './season';
 import { World } from './world';
 
 /** A vehicle in service. */
@@ -188,6 +189,7 @@ export class Sim {
       s.today = emptyLedger(dayOf(s.min));
       this.events.daily();
       this.charters.daily();
+      announce(this);
       // people discover new connections: refresh the journeys once a week
       if (dayOf(s.min) % 7 === 0) this.dirty = true;
     }

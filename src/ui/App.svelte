@@ -120,7 +120,7 @@
   const open = $derived(game.s?.disruptions.filter((d) => d.hits.some((h) => !d.answer[h.line])).length ?? 0);
   const soon = $derived((game.s?.events.length ?? 0) + (game.s?.charters.filter((c) => c.state === 'offer').length ?? 0));
   const drawing = $derived(game.panel === 'editor');
-  const active = $derived(game.panel === 'line' || game.panel === 'editor' ? 'lines' : game.panel === 'vehicle' ? 'fleet' : game.panel === 'credits' ? 'settings' : game.panel === 'charters' ? 'events' : game.panel);
+  const active = $derived(game.panel === 'line' || game.panel === 'editor' ? 'lines' : game.panel === 'vehicle' ? 'fleet' : game.panel === 'credits' ? 'settings' : game.panel === 'charters' || game.panel === 'seasons' ? 'events' : game.panel);
 </script>
 
 <div class="map" bind:this={el}></div>
@@ -157,7 +157,7 @@
       {:else if game.panel === 'vehicle'}<VehiclePanel {map} />
       {:else if game.panel === 'shop'}<Shop />
       {:else if game.panel === 'build'}<Build />
-      {:else if game.panel === 'events' || game.panel === 'charters'}<Events />
+      {:else if game.panel === 'events' || game.panel === 'charters' || game.panel === 'seasons'}<Events />
       {:else if game.panel === 'day'}<Summary />
       {:else if game.panel === 'finance'}<Finance />
       {:else if game.panel === 'alerts'}<Alerts />

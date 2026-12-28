@@ -46,4 +46,5 @@ export function days(d: number): string {
 }
 export const clock = (m: number) => `${String(Math.floor((((m % 1440) + 1440) % 1440) / 60)).padStart(2, '0')}:${String(Math.floor(m) % 60).padStart(2, '0')}`;
 export const date = (min: number) => gameDate(min).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+export const monthName = (m: number, style: 'long' | 'narrow' = 'long') => new Date(Date.UTC(2026, m, 1)).toLocaleDateString(loc(), { month: style, timeZone: 'UTC' });
 export const shortDate = (min: number) => gameDate(min).toLocaleDateString(loc(), { day: 'numeric', month: 'short', timeZone: 'UTC' });

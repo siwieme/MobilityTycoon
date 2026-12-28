@@ -12,7 +12,7 @@ import { t } from './i18n.svelte.ts';
 type Fn = keyof Api;
 type Ret<K extends Fn> = Awaited<ReturnType<Api[K]>>;
 
-export type Panel = null | 'lines' | 'fleet' | 'shop' | 'build' | 'finance' | 'alerts' | 'career' | 'settings' | 'editor' | 'line' | 'place' | 'vehicle' | 'credits' | 'events' | 'charters' | 'day';
+export type Panel = null | 'lines' | 'fleet' | 'shop' | 'build' | 'finance' | 'alerts' | 'career' | 'settings' | 'editor' | 'line' | 'place' | 'vehicle' | 'credits' | 'events' | 'charters' | 'seasons' | 'day';
 export interface Sprite {
   w: number;
   h: number;

@@ -5,6 +5,7 @@ import { Rng, clamp } from '../core/util';
 import { AIR_NAV, CREW, TRACK_FEE, landingFee } from './fares';
 import type { Sim } from './sim';
 import type { CityRec } from './world';
+import { onHoliday } from './season';
 import { commonProfile } from './world';
 
 /** Ski areas with a name people know: [name, lat, lon]. */
@@ -248,10 +249,13 @@ export class Charters {
     const has = (k: string) => s.vehicles.some((v) => world.type(v.type).kind === k);
     const month = gameDate(s.min).getUTCMonth();
     const winter = month <= 2 || month === 11;
+    // no school trips while schools are closed; that is when families go skiing and fly away
+    const off = onHoliday(s.company.cc, dayOf(s.min) + 5);
+    const free = 0.6 + 1.4 * off;
     const kinds: [CharterKind, CharterMode, number][] = [
-      ['fans', 'coach', 3], ['staff', 'coach', 2], ['school', 'coach', [2, 3, 4, 5, 8, 9].includes(month) ? 3 : 1], ['ski', 'coach', winter ? 2 : 0],
-      ['fans', 'train', has('train') ? 2 : 0], ['staff', 'train', has('train') ? 1 : 0], ['ski', 'train', has('train') && winter ? 2 : 0],
-      ['holiday', 'plane', has('plane') ? (month >= 4 && month <= 8 ? 4 : 2) : 0], ['team', 'plane', has('plane') ? 1 : 0],
+      ['fans', 'coach', 3], ['staff', 'coach', 2], ['school', 'coach', ([2, 3, 4, 5, 8, 9].includes(month) ? 3 : 1.5) * (1 - off)], ['ski', 'coach', winter ? 2 * free : 0],
+      ['fans', 'train', has('train') ? 2 : 0], ['staff', 'train', has('train') ? 1 : 0], ['ski', 'train', has('train') && winter ? 2 * free : 0],
+      ['holiday', 'plane', has('plane') ? (month >= 4 && month <= 8 ? 4 : 2) * free : 0], ['team', 'plane', has('plane') ? 1 : 0],
     ];
     // a few attempts: not every city has a suitable destination
     for (let i = 0; i < 6; i++) {

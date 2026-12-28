@@ -1,6 +1,6 @@
 <script lang="ts">
   import { game } from '../core/game.svelte.ts';
-  import { date, money, num, pct, signed, t } from '../core/i18n.svelte.ts';
+  import { country, date, money, num, pct, signed, t } from '../core/i18n.svelte.ts';
   import type { Go, Point, Summary } from '../sim/summary';
   import Bars from './Bars.svelte';
   import Icon from './Icon.svelte';
@@ -30,6 +30,7 @@
     </div>
     {#if game.s.ledger.length > 1}<Bars data={game.s.ledger.slice(-14).map((d) => ({ day: d.day, v: dayResult(d) }))} height={54} />{/if}
   {:else}<p class="note first">{t('day.none')}</p>{/if}
+  {#if x.day !== null && Math.abs(x.season - 1) > 0.05}<button class="season small soft" onclick={() => (game.panel = 'seasons')}>{t(x.season > 1 ? 'day.busy' : 'day.quiet', { p: pct(Math.abs(x.season - 1)) })}{#if x.holiday} {t('day.holiday', { cc: country(x.holiday) })}{/if}</button>{/if}
   <button class="next" onclick={() => open(x?.next.go)}><Icon name="idea" color="var(--go)" /><span class="grow"><span class="small soft">{t('day.next')}</span><br /><b>{text('next', x.next)}</b></span></button>
   {#if x.bad.length}<div class="sec"><h3>{t('day.bad')}</h3>{#each x.bad as p}<button class="pt" onclick={() => open(p.go)}><i class="b">!</i><span class="grow">{text('bad', p)}</span></button>{/each}</div>{/if}
   {#if x.good.length || x.news.length}<div class="sec"><h3>{t('day.good')}</h3>
@@ -41,7 +42,7 @@
 
 <style>
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0 10px; } .stats b { display: block; font: 600 1.8rem/1.1 var(--head); } .stats span { color: var(--soft); font-size: 0.87rem; }
-  .first { margin: 14px 0; }
+  .first { margin: 14px 0; } .season { display: block; line-height: 1.4; margin-bottom: 4px; } .season:hover { text-decoration: underline; }
   .next { display: flex; gap: 12px; align-items: center; width: 100%; margin: 8px 0 16px; padding: 12px 13px; border-radius: var(--r); background: #262b22; box-shadow: inset 0 0 0 1px #4d4a26; line-height: 1.3; } .next:hover { background: #30351f; }
   .pt { display: flex; gap: 10px; align-items: flex-start; width: 100%; line-height: 1.35; } button.pt:hover { text-decoration: underline; }
   .b { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--warn); color: #1a1000; font: 700 0.8rem/1 var(--head); flex: none; margin-top: 1px; }

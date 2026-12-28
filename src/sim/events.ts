@@ -12,7 +12,7 @@ export const CALENDAR: [string, string, string, number, number, number, number, 
   ['werchter', 'Leuven', 'BE', 50.93, 4.7, 7, 2, 4, 2, 11],
   ['tomorrowland', 'Boom', 'BE', 51.091, 4.381, 7, 17, 3, 1.7, 16],
   ['gentsefeesten', 'Gent', 'BE', 51.054, 3.725, 7, 17, 10, 1.9, 7],
-  ['coast', 'Oostende', 'BE', 51.23, 2.92, 7, 25, 21, 1.6, 14],
+  ['coast', 'Oostende', 'BE', 51.23, 2.92, 7, 25, 21, 1.2, 14],
   ['spa', 'Spa', 'BE', 50.45, 5.95, 8, 28, 3, 2, 22],
   ['bruges', 'Brugge', 'BE', 51.209, 3.224, 11, 27, 35, 1.35, 6],
   ['brussels', 'Brussel', 'BE', 50.848, 4.352, 11, 27, 35, 1.2, 7],
@@ -138,7 +138,7 @@ export class Events {
     const lines = new Set<string>();
     for (const it of net.itins) {
       if (e.city ? !this.at(it.o).includes(e) && !this.at(it.d).includes(e) : it.kind === 'air') continue;
-      const n = it.base * (this.size(e) - 1) * (it.kind === 'local' && e.city ? 0.5 : 1) * days;
+      const n = it.base * it.season * (this.size(e) - 1) * (it.kind === 'local' && e.city ? 0.5 : 1) * days;
       pax += n;
       income += n * it.legs.reduce((a, l) => a + l.fare, 0);
       for (const l of it.legs) lines.add(l.l.line.id);

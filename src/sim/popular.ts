@@ -1,7 +1,7 @@
 import { DAY, dayOf, dayType, news } from '../core/state';
 import type { AdKind, DealKind, Line } from '../core/types';
 import { clamp } from '../core/util';
-import { estimate, type Forecast } from './actions';
+import { estimate, type Expected } from './actions';
 import { rideFare } from './network';
 import type { Sim } from './sim';
 
@@ -124,13 +124,16 @@ export function popularity(sim: Sim, id: string) {
   // people who travel here by any means, and what they would pay us
   let market = 0;
   for (const it of net.itins) for (const g of it.legs) if (g.l === rt) market += it.pool * s.diff.demand * rideFare(rt, g.from, g.to);
-  const grid = [1, 1.15, 1.4, 1.8, 2.4].map((k) => ({ k, f: k === 1 ? now : estimate(sim, net, rt, false, rt, k) }));
-  const at = (k: number, what: (f: Omit<Forecast, 'others'>) => number) => {
+  const grid = [0.4, 0.7, 1, 1.15, 1.4, 1.8, 2.4].map((k) => ({ k, f: k === 1 ? now : estimate(sim, net, rt, false, rt, k) }));
+  const at = (k: number, what: (f: Expected) => number) => {
     const i = Math.max(1, grid.findIndex((g) => g.k >= k));
     const [a, b] = [grid[i - 1], grid[i]];
-    return what(a.f) + ((what(b.f) - what(a.f)) * (Math.min(k, 2.4) - a.k)) / (b.k - a.k);
+    return what(a.f) + ((what(b.f) - what(a.f)) * (clamp(k, 0.4, 2.4) - a.k)) / (b.k - a.k);
   };
   const fresh = freshness(l, s.min);
+  // a campaign in a quiet season reaches fewer travellers
+  const today = dayOf(s.min);
+  const season = sim.world.seasons.line(rt, sim.world.seasons.mix(net.itins), Array.from({ length: 45 }, (_, i) => today + i));
   const ads = AD_KINDS.map((kind) => {
     const a = ADS[kind];
     let pax = 0;
@@ -139,7 +142,7 @@ export function popularity(sim: Sim, id: string) {
     const usual = 0.02 * (0.4 + l.punct * 0.6);
     for (let d = 0; d < a.days + FADE; d++) {
       const lift = a.lift * fresh * (d < a.days ? 1 : 1 - (d - a.days) / FADE);
-      const [k, k0] = [(w / l.fame) * (1 + lift), wo / l.fame];
+      const [k, k0] = [season[d] * (w / l.fame) * (1 + lift), (season[d] * wo) / l.fame];
       pax += at(k, (f) => f.pax) - at(k0, (f) => f.pax);
       income += at(k, (f) => f.rev) - at(k0, (f) => f.rev);
       w = Math.min(1, w + usual + (d < a.days ? a.fame * fresh : 0));
@@ -149,7 +152,7 @@ export function popularity(sim: Sim, id: string) {
   });
   const wk = net.itins.filter((it) => it.legs.some((g) => g.l === rt));
   const sum = wk.reduce((a, it) => a + it.base, 0);
-  const weekend = sum ? wk.reduce((a, it) => a + it.base * (it.sat + it.sun), 0) / sum : 1.2;
+  const weekend = (sum ? wk.reduce((a, it) => a + it.base * (it.sat + it.sun), 0) / sum : 1.2) * season[Math.min(44, dayOf(nextWeekend(s.min)) - today)];
   return {
     mood: mood(l, rt.comfort), hype: hype(l, s.min), fresh, ads,
     /** hardly any seats left at busy hours: more interest would mean more people left behind */

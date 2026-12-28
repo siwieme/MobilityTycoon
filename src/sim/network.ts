@@ -4,6 +4,7 @@ import type { GameState, Line, Mode, TravelEvent, VehicleType } from '../core/ty
 import { Demand, VOT, altCost, choose } from './demand';
 import { LOCAL_TRANSFER, baseFare } from './fares';
 import { REGULARS_LIFT, dealPrice, hype } from './popular';
+import { dayOf } from '../core/state';
 import { CUM, DWELL, TURN, headwayAt, slots, vehiclesNeeded, waitFor, type DemandKind } from './schedule';
 import { ANY_RAIL, commonProfile, type RailPath, type RailProfile, type World } from './world';
 
@@ -76,9 +77,11 @@ export interface Itin {
   alt: number;
   cost: number;
   legs: ItinLeg[];
-  /** people per weekday choosing us, and the same without temporary events */
+  /** people per weekday choosing us now, and on an average day of the year without events */
   daily: number;
   base: number;
+  /** how busy this time of the year is, 1 = average */
+  season: number;
   sat: number;
   sun: number;
   /** the event that brings part of them, and which part */
@@ -434,7 +437,7 @@ export class Network {
       const legs = this.legsTo(reach[o], d);
       if (!legs.length) return;
       out.push({
-        o: P[o].id, d: P[d].id, kind, pool, alt, cost, legs, daily: 0, base: 0, w: 0, last: now,
+        o: P[o].id, d: P[d].id, kind, pool, alt, cost, legs, daily: 0, base: 0, season: 1, w: 0, last: now,
         sat: week?.[0] ?? (kind === 'air' ? 0.95 : 0.72), sun: week?.[1] ?? (kind === 'air' ? 1.05 : 0.5),
       });
     };
@@ -489,6 +492,7 @@ export class Network {
   /** People choosing us per journey: price, time and habit, plus yesterday's crowding and punctuality. */
   volumes() {
     const rep = 0.75 + this.s.rep / 200;
+    const day = dayOf(this.s.min);
     for (const it of this.itins) {
       let cost = it.cost;
       let fame = 1;
@@ -503,7 +507,8 @@ export class Network {
       }
       it.base = it.pool * choose(it.kind, cost, it.alt) * fame * (1 + REGULARS_LIFT * regs) * rep * this.s.diff.demand;
       const [x, ev] = this.boost ? this.boost(it) : [1, null];
-      it.daily = it.base * x * lift;
+      it.season = this.w.seasons.at(it, day);
+      it.daily = it.base * it.season * x * lift;
       it.ev = ev;
       it.extra = 1 - 1 / x;
     }

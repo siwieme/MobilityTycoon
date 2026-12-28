@@ -10,6 +10,7 @@ import { companyValue, creditLimit, gateCost, parked, resale, room, stationCost 
 import type { LineRt } from './network';
 import { Promotion, popularity } from './popular';
 import { Sim } from './sim';
+import { calendar, lineSeason } from './season';
 import { summary } from './summary';
 import { ANY_RAIL, commonProfile, type RailPath } from './world';
 
@@ -228,6 +229,8 @@ const api = {
   },
   declineCharter: (id: string) => sim!.charters.decline(id),
   summary: () => summary(sim!),
+  season: (id: string) => lineSeason(sim!, id),
+  calendar: () => calendar(sim!),
   quoteProject: (...a: Parameters<Actions['quoteProject']>) => act.quoteProject(...a),
   startProject: (...a: Parameters<Actions['startProject']>) => act.startProject(...a),
 
@@ -329,7 +332,7 @@ const api = {
   },
 };
 export type Api = typeof api;
-const passive = new Set<string>(['area', 'between', 'partners', 'improve', 'propose', 'event', 'popularity', 'charter', 'summary', 'quote', 'forecast', 'recommend', 'tune', 'expect', 'draft', 'railLegs', 'company', 'resale', 'disruption', 'place', 'spots', 'density', 'works', 'leg', 'save', 'init']);
+const passive = new Set<string>(['area', 'between', 'partners', 'improve', 'propose', 'event', 'popularity', 'charter', 'summary', 'season', 'calendar', 'quote', 'forecast', 'recommend', 'tune', 'expect', 'draft', 'railLegs', 'company', 'resale', 'disruption', 'place', 'spots', 'density', 'works', 'leg', 'save', 'init']);
 
 self.onmessage = async (e: MessageEvent<{ id: number; fn: keyof Api; args: unknown[] }>) => {
   const { id, fn, args } = e.data;

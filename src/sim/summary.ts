@@ -1,6 +1,8 @@
-import { DAY } from '../core/state';
+import { DAY, dayOf } from '../core/state';
 import type { LedgerDay, NewsItem } from '../core/types';
 import { dayResult } from '../core/result';
+import { estimate } from './actions';
+import { countries, onHoliday, today } from './season';
 import type { Sim } from './sim';
 
 export const result = dayResult;
@@ -23,6 +25,9 @@ export interface Summary {
   good: Point[];
   bad: Point[];
   next: Point;
+  /** how busy travel was that day, 1 = average, and who had school holidays */
+  season: number;
+  holiday: string | null;
   news: NewsItem[];
 }
 
@@ -67,6 +72,16 @@ export function summary(sim: Sim): Summary {
   const idle = s.vehicles.filter((v) => !v.line && !v.charter).length;
   if (idle) bad.push({ key: 'idle', n: idle, go: { panel: 'fleet' } });
 
+  // lines that will not cope with the weeks to come
+  const day = dayOf(s.min);
+  const mix = sim.world.seasons.mix(net.itins);
+  const soon = by(lines.flatMap((x) => {
+    const [now, ...later] = sim.world.seasons.line(x.rt, mix, [day, day + 7, day + 14, day + 21, day + 28]);
+    const up = Math.max(...later) / now - 1;
+    return up > 0.15 && x.short <= 0 && estimate(sim, net, x.rt, false, x.rt, Math.max(...later)).peak > 1.05 ? [{ ...x, up }] : [];
+  }), (x) => x.up)[0];
+  if (soon) bad.push({ key: 'season', n: soon.up, ...line(soon.l) });
+
   // the first that applies is the most useful
   const offers = s.charters.filter((c) => c.state === 'offer').length;
   const quiet = by(lines.filter((x) => x.l.crowd < 0.6 && x.week > 0 && !(x.l.ad && x.l.ad.end + 30 * DAY > s.min) && (x.l.fame < 0.9 || x.l.crowd < 0.45)), (x) => x.h.rev * (1.4 - x.l.fame))[0];
@@ -76,6 +91,7 @@ export function summary(sim: Sim): Summary {
   else if (short) next = { key: 'short', n: short.short, ...line(short.l) };
   else if (s.cash < 0 && !s.rich) next = { key: 'debt', go: { panel: 'finance' } };
   else if (full) next = { key: 'full', n: Math.round(full.h.left), ...line(full.l) };
+  else if (soon) next = { key: 'season', n: soon.up, ...line(soon.l) };
   else if (loss && loss.l.fame < 0.85) next = { key: 'known', n: loss.l.fame, ...line(loss.l) };
   else if (loss) next = { key: 'loss', ...line(loss.l) };
   else if (offers) next = { key: 'offers', n: offers, go: { panel: 'charters' } };
@@ -84,6 +100,8 @@ export function summary(sim: Sim): Summary {
   const from = last ? last.day * DAY : 0;
   return {
     day: last?.day ?? null, result: last ? result(last) : 0, usual: avg(result), pax: last?.pax ?? 0, usualPax: avg((d) => d.pax),
+    season: last ? today(sim, last.day) : 1,
+    holiday: last ? countries(sim).find((cc) => onHoliday(cc, last.day) > 0.5) ?? null : null,
     good: good.slice(0, 4), bad: bad.slice(0, 4), next,
     news: s.news.filter((n) => n.min > from && n.tone !== 'info' && /goal|contract|charter|eventOver|adOver|freeOver|built/i.test(n.key)).slice(0, 4),
   };

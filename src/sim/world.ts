@@ -1,3 +1,4 @@
+import { Seasons } from './season';
 import { haversineKm } from '../core/geo';
 import { MinHeap } from '../core/util';
 import type { Airport, City, CityStop, GameData, GameState, RailNode, VehicleType } from '../core/types';
@@ -120,6 +121,8 @@ export class World {
   airOfStation = new Map<string, string>();
   pairs = new Map<string, number>();
 
+  /** how busy every journey is over the year */
+  seasons = new Seasons(this);
   constructor(public data: GameData, state?: GameState) {
     data.rail.nodes.forEach((n, i) => {
       this.ix.set(n.id, i);

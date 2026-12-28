@@ -3,6 +3,7 @@
   import { date, money, num, t } from '../core/i18n.svelte.ts';
   import type { TravelEvent } from '../core/types';
   import Charters from './Charters.svelte';
+  import Seasons from './Seasons.svelte';
   type Info = NonNullable<Awaited<ReturnType<typeof game.call<'event'>>>>;
   let info = $state.raw<Record<string, Info>>({});
   const day = $derived(Math.floor(game.min / 1440));
@@ -20,8 +21,8 @@
 </script>
 
 <h2>{t('nav.events')}</h2>
-<div class="seg top">{#each ['events', 'charters'] as const as k}<button class:on={game.panel === k} onclick={() => (game.panel = k)}>{t(k === 'events' ? 'nav.events' : 'ch.tab')}{#if k === 'charters' && asked}<b class="n num">{asked}</b>{/if}</button>{/each}</div>
-{#if game.panel === 'charters'}<Charters />{:else}
+<div class="seg top">{#each ['events', 'charters', 'seasons'] as const as k}<button class:on={game.panel === k} onclick={() => (game.panel = k)}>{t(k === 'events' ? 'nav.events' : k === 'charters' ? 'ch.tab' : 'season.tab')}{#if k === 'charters' && asked}<b class="n num">{asked}</b>{/if}</button>{/each}</div>
+{#if game.panel === 'charters'}<Charters />{:else if game.panel === 'seasons'}<Seasons />{:else}
 <p class="soft small top">{t('event.text')}</p>
 <div class="stack top">
   {#each list as e (e.id)}

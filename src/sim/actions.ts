@@ -1,5 +1,5 @@
 import { haversineKm } from '../core/geo';
-import { FAME0, emptyDay, nextId } from '../core/state';
+import { dayOf, FAME0, emptyDay, nextId } from '../core/state';
 import { clamp } from '../core/util';
 import type { CityStop, DepotKind, EdgeUpgrade, Line, Mode, NewLink, Plan, Project, Response, RoadLeg, VehicleType } from '../core/types';
 import { depotKind } from '../core/types';
@@ -64,7 +64,12 @@ export interface Forecast {
   trips: number;
   /** change in passengers on the player's other lines */
   others: number;
+  /** how busy this line would be today and in every month, 1 = average */
+  now: number;
+  year: number[];
 }
+
+export type Expected = Omit<Forecast, 'others' | 'now' | 'year'>;
 
 export const STOP_COST: Partial<Record<Mode, number>> = { bus: 6_000, tram: 35_000, coach: 10_000 };
 export const TRACK_COST = 1_100_000;
@@ -101,7 +106,7 @@ const PLANS: Record<Mode, [number, number, number][]> = {
 };
 
 /** Expected results of one line on an average weekday, with full vehicles taken into account. */
-export function estimate(sim: Sim, net: Network, rt: LineRt, lease = false, as: LineRt = rt, more = 1): Omit<Forecast, 'others'> {
+export function estimate(sim: Sim, net: Network, rt: LineRt, lease = false, as: LineRt = rt, more = 1): Expected {
   const c = sim.s.diff.cost;
   const full = rt.slots.length * 2;
   const share = rt.have ? Math.min(1, rt.have / rt.need) : 0;
@@ -289,7 +294,9 @@ export class Actions {
       net.build(this.s.min, { line, types, have: own.length + (t ? Math.max(d.count, own.length ? 0 : 1) : 0) });
       const rt = net.rts.get(line.id)!;
       const before = this.total(this.sim.net, line.id);
-      return { ...estimate(this.sim, net, rt, d.lease), others: this.total(net, line.id) - before };
+      const today = dayOf(this.s.min);
+      const mix = this.w.seasons.mix(net.itins);
+      return { ...estimate(this.sim, net, rt, d.lease), others: this.total(net, line.id) - before, now: this.w.seasons.line(rt, mix, [today])[0], year: this.w.seasons.year(rt, mix, today) };
     });
   }
   /** Compare all vehicles that can run this line, best earners first. */

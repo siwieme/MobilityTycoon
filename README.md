@@ -14,6 +14,7 @@ Free hobby project. Not affiliated with any operator, manufacturer or other game
 - **Disruptions you solve yourself.** Simulated, or from live feeds: detour, replacement buses, turn back early, fewer services, cancel or wait.
 - **Advice when you want it.** Suggested train and bus lines, where people want to go, and what would make a line earn more.
 - **Travel events.** Festivals, matches and fairs bring extra travellers for a few days; advertise or hire vehicles to profit.
+- **Seasons and school holidays.** The coast fills up in summer and the mountains in winter, commuter lines are quieter when schools are closed, and flights follow the real months of each airport. School holidays come from OpenHolidays (ODbL), airport months from Eurostat.
 - **Lines that grow popular.** Punctual, roomy lines win regulars who come back. Campaigns, day tickets, season tickets and free weekends speed it up.
 - **Private trips.** Football clubs, schools, ski groups and events ask for vehicles of their own.
 - **Career and free play**, four difficulty levels and your own settings. English and Dutch.

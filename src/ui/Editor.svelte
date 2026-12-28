@@ -1,6 +1,6 @@
 <script lang="ts">
   import { game } from '../core/game.svelte.ts';
-  import { country, days, money, num, pct, signed, t } from '../core/i18n.svelte.ts';
+  import { country, days, money, monthName, num, pct, signed, t } from '../core/i18n.svelte.ts';
   import { leaseDay } from '../sim/economy';
   import type { Suggestion } from '../sim/actions';
   import type { GameMap } from '../map/map';
@@ -135,6 +135,7 @@
           {#if Math.abs(f.others) > 5}<span>{t('editor.others')}</span><span class={f.others > 0 ? 'good' : 'bad'}>{f.others > 0 ? '+' : ''}{num(Math.round(f.others))}</span>{/if}
         </div>
         {#if f.peak > 1.15}<p class="note warn">{t('editor.full')}</p>{/if}
+        {#if f && Math.abs(f.now - 1) > 0.1}<p class="small dim">{t(f.now > 1 ? 'editor.busy' : 'editor.quiet', { p: pct(Math.abs(f.now - 1)), month: monthName(f.year.indexOf(Math.max(...f.year))) })}</p>{/if}
         {#if !d.id}<p class="small dim">{t('editor.ramp')}</p>{/if}
       </div>
     {/if}

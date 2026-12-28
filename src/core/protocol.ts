@@ -65,7 +65,7 @@ export interface DisruptionInfo {
   place: string;
   lines: { line: string; name: string; mode: Mode; color: string; options: Option[]; answer?: string }[];
 }
-export type Expect = Omit<Forecast, 'others'>;
+export type Expect = Omit<Forecast, 'others' | 'now' | 'year'>;
 
 export interface LiveArea {
   /** countries our trains run in */

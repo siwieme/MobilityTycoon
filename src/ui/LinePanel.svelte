@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { game } from '../core/game.svelte.ts';
-  import { dur, money, num, pct, signed, t } from '../core/i18n.svelte.ts';
+  import { dur, money, monthName, num, pct, signed, t } from '../core/i18n.svelte.ts';
   import type { Expect } from '../core/protocol';
   import type { Plan, Response } from '../core/types';
   import type { Tip } from '../sim/advice';
@@ -10,6 +10,8 @@
   import Icon from './Icon.svelte';
   import Bars from './Bars.svelte';
   import Popular from './Popular.svelte';
+  import Year from './Year.svelte';
+  import { gameDate } from '../core/state';
   import Timetable from './Timetable.svelte';
   import Vehicle from './Vehicle.svelte';
 
@@ -40,6 +42,13 @@
     if (h && untrack(() => recent < 0 && !tips)) void untrack(ask);
   });
   let adding = $state(false);
+  const day = $derived(Math.floor(game.min / 1440));
+  const month = $derived(gameDate(game.min).getUTCMonth());
+  let season = $state.raw<Awaited<ReturnType<typeof game.call<'season'>>>>(null);
+  $effect(() => {
+    void [day, game.net.version, l?.plan, l?.fare];
+    if (game.lineId) void game.call('season', game.lineId).then((x) => (season = x), () => {});
+  });
   let graph = $state<'result' | 'pax'>('result');
 
   $effect(() => {
@@ -86,6 +95,16 @@
     </div>
 
     <Popular id={l.id} />
+
+    {#if season}
+      {@const best = season.year.indexOf(Math.max(...season.year))}
+      <div class="sec">
+        <h3>{t('season.tab')}</h3>
+        <Year year={season.year} now={month} />
+        <p class="small soft">{t('season.today', { p: pct(season.now) })}</p>
+        {#if season.peak > 1.05}<p class="note warn">{t('season.crowded', { month: monthName(best) })}</p>{/if}
+      </div>
+    {/if}
 
     <div class="sec">
       <h3>{t('line.vehicles')}</h3>
