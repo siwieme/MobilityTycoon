@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { RailNode } from '../src/core/types';
 import * as d from '../src/feeds/decode';
 import { finder } from '../src/feeds/stations';
-import { answer } from '../worker/index';
+import { answer, remember } from '../worker/index';
 
 const nodes = (JSON.parse(readFileSync(new URL('../public/data/rail.json', import.meta.url), 'utf8')) as { nodes: RailNode[] }).nodes;
 const find = finder(nodes);
@@ -76,5 +76,22 @@ describe('the helper', () => {
   it('refuses anything that is not on its list', async () => {
     for (const p of ['', 'constructor', 'toString', 'https://example.org']) expect((await ask(p)).status).toBe(404);
     expect((await ask('metar?ids=../../x')).status).toBe(400);
+  });
+  it('gives the same report again and again, also when the cache does nothing', async () => {
+    const real = globalThis.fetch;
+    let asked = 0;
+    globalThis.fetch = (async () => (asked++, new Response('[{"icaoId":"EBBR"}]'))) as typeof fetch;
+    try {
+      const all: Promise<unknown>[] = [];
+      const s = remember(store);
+      for (let i = 0; i < 4; i++) {
+        const r = await answer(new URL('http://x/metar?ids=EBBR'), s, { waitUntil: (p) => void all.push(p) });
+        expect([r.status, await r.json()]).toEqual([200, [{ icaoId: 'EBBR' }]]);
+        await Promise.all(all);
+      }
+    } finally {
+      globalThis.fetch = real;
+    }
+    expect(asked).toBe(1);
   });
 });

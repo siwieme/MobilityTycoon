@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "data": "python3 tools/build_data.py",
-    "worker:dev": "wrangler dev --config worker/wrangler.jsonc"
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.1",
@@ -28,6 +28,7 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
   }
 }

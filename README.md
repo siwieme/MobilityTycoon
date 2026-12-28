@@ -29,7 +29,7 @@ npm run dev
 
 ### Live reports
 
-Most sources can be read by the browser directly. NS, NDW, DGT, Bison Futé and airport reports (METAR) cannot, so they go through the small helper in `worker/`. The dev server has it built in. For a published game, deploy `worker/` and build with `VITE_FEED_PROXY=<its address>`. Without the helper, or when a source is down, the game simulates disruptions there instead.
+Most sources can be read by the browser directly. NS, NDW, DGT, Bison Futé and airport reports (METAR) cannot, so they go through the small helper in `worker/`. The dev server has it built in. `npm run deploy` puts the game and the helper on one Cloudflare address, with the helper under `/feeds`. Without the helper, or when a source is down, the game simulates disruptions there instead.
 
 ## Layout
 

@@ -62,10 +62,28 @@ const HEAD = { 'Access-Control-Allow-Origin': '*' };
 const reply = (x: unknown, status: number) => new Response(JSON.stringify(x), { status, headers: { ...HEAD, 'Content-Type': 'application/json', 'Cache-Control': status === 200 ? 'public, max-age=3600' : 'no-store', 'x-at': String(Date.now()) } });
 const cors = (r: Response) => new Response(r.body, { status: r.status, headers: { ...HEAD, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
+/**
+ * Cloudflare's cache does nothing on some addresses, so each running copy also remembers by itself.
+ * As plain text: a Response belongs to the request that made it and cannot be used in another one.
+ */
+const kept = new Map<string, { text: string; at: string }>();
+export const remember = (cache: Store): Store => ({
+  match: async (k) => {
+    const x = kept.get(k);
+    return x ? new Response(x.text, { headers: { 'x-at': x.at } }) : cache.match(k);
+  },
+  put: async (k, r) => {
+    const x = { text: await r.text(), at: r.headers.get('x-at') ?? '0' };
+    if (kept.size > 200) kept.clear();
+    kept.set(k, x);
+    await cache.put(k, new Response(x.text, { headers: r.headers }));
+  },
+});
+
 export default {
   async fetch(req: Request, _env: unknown, ctx: Ctx): Promise<Response> {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: HEAD });
     if (req.method !== 'GET') return reply({ error: 'GET only' }, 405);
-    return answer(new URL(req.url), (globalThis as unknown as { caches: { default: Store } }).caches.default, ctx);
+    return answer(new URL(req.url), remember((globalThis as unknown as { caches: { default: Store } }).caches.default), ctx);
   },
 };
