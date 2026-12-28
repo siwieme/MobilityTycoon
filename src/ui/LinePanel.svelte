@@ -9,6 +9,7 @@
   import Badge from './Badge.svelte';
   import Icon from './Icon.svelte';
   import Bars from './Bars.svelte';
+  import Popular from './Popular.svelte';
   import Timetable from './Timetable.svelte';
   import Vehicle from './Vehicle.svelte';
 
@@ -39,6 +40,7 @@
     if (h && untrack(() => recent < 0 && !tips)) void untrack(ask);
   });
   let adding = $state(false);
+  let graph = $state<'result' | 'pax'>('result');
 
   $effect(() => {
     void [game.net.version, l?.plan, l?.fare];
@@ -64,7 +66,12 @@
       <div><b class="n">{pct(l.punct)}</b><span>{t('line.punct')}</span></div>
       <div><b class="n">{pct(l.fame)}</b><span>{t('line.fame')}</span></div>
     </div>
-    {#if l.hist.length > 1}<Bars data={l.hist.slice(-40).map((x, i, a) => ({ day: Math.floor(game.min / 1440) - a.length + i, v: x.rev - x.cost }))} />{/if}
+    {#if l.hist.length > 1}
+      <div>
+        <div class="seg graph">{#each ['result', 'pax'] as const as k}<button class:on={graph === k} onclick={() => (graph = k)}>{t(`trend.${k}`)}</button>{/each}</div>
+        <Bars count={graph === 'pax'} data={l.hist.slice(-40).map((x, i, a) => ({ day: Math.floor(game.min / 1440) - a.length + i, v: graph === 'pax' ? x.pax : x.rev - x.cost }))} />
+      </div>
+    {/if}
     <div class="stack">
       {#if exp && exp.profit > 0 && h && h.rev < h.cost && l.fame < 0.9}<p class="note">{t('tip.wait', { pct: pct(l.fame), x: signed(exp.profit) })}</p>{/if}
       {#if leftBehind > 0.08}<p class="note warn">{t('tip.full', { n: num(Math.round(h?.left ?? 0)) })}</p>{/if}
@@ -77,6 +84,8 @@
       <button class="btn sm" onclick={() => game.do('setLine', l.id, { paused: !l.paused })}>{t(l.paused ? 'line.resume' : 'line.pause')}</button>
       <button class="btn sm" class:bad={sure} onclick={async () => { if (!sure) { sure = true; return; } game.panel = 'lines'; await game.do('closeLine', l.id); }}>{t(sure ? 'line.closeSure' : 'line.close')}</button>
     </div>
+
+    <Popular id={l.id} />
 
     <div class="sec">
       <h3>{t('line.vehicles')}</h3>
@@ -132,6 +141,7 @@
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
   .stats b { display: block; font: 600 1.6rem/1.1 var(--head); }
   .stats span { color: var(--soft); font-size: 0.87rem; }
+  .graph { margin-bottom: 10px; }
   .col { flex-direction: column; align-items: flex-start; } .full { width: 100%; }
   .chips { gap: 5px; } .chip { padding: 2px 9px; border-radius: 6px; background: var(--ink); color: var(--soft); font-size: 0.87rem; } .chip:hover { color: var(--text); }
   ol { list-style: none; margin: 0; padding: 0; }

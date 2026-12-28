@@ -2,6 +2,7 @@
   import { game } from '../core/game.svelte.ts';
   import { money, t } from '../core/i18n.svelte.ts';
   import type { LedgerDay } from '../core/types';
+  import { dayResult as res } from '../core/result';
   import Bars from './Bars.svelte';
   let co = $state.raw<{ value: number; credit: number } | null>(null);
   $effect(() => {
@@ -9,9 +10,8 @@
     void game.call('company').then((x) => (co = x), () => {});
   });
   let week = $state(true);
-  const res = (d: LedgerDay) => d.tickets + d.subsidy + d.shops - d.running - d.crew - d.access - d.upkeep - d.other;
   const days = $derived(week ? game.s.ledger.slice(-7) : [game.s.today]);
-  const sum = (k: keyof LedgerDay) => days.reduce((a, d) => a + d[k], 0);
+  const sum = (k: keyof LedgerDay) => days.reduce((a, d) => a + (d[k] ?? 0), 0);
   const step = $derived(game.s.diff.cash >= 5e6 ? 5e6 : 1e6);
 </script>
 
@@ -25,6 +25,7 @@
   <div class="seg"><button class:on={week} onclick={() => (week = true)}>{t('fin.week')}</button><button class:on={!week} onclick={() => (week = false)}>{t('fin.today')}</button></div>
   <div class="kv">
     {#each ['tickets', 'subsidy', 'shops'] as const as k}<span class="soft">{t(`fin.${k}`)}</span><span>{money(sum(k))}</span>{/each}
+    {#if days.some((d) => d.charter)}<span class="soft">{t('fin.charter')}</span><span>{money(sum('charter'))}</span>{/if}
     {#each ['running', 'crew', 'access', 'upkeep', 'other'] as const as k}<span class="soft">{t(`fin.${k}`)}</span><span>{money(-sum(k))}</span>{/each}
     <span class="sum">{t('fin.result')}</span><span class="sum" class:good={days.reduce((a, d) => a + res(d), 0) > 0} class:bad={days.reduce((a, d) => a + res(d), 0) < 0}>{money(days.reduce((a, d) => a + res(d), 0))}</span>
     <span class="soft">{t('fin.invest')}</span><span>{money(-sum('invest'))}</span>

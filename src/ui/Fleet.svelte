@@ -21,7 +21,7 @@
       <div class="list">
         {#each g.list.slice(0, 40) as v (v.id)}
           {@const l = game.line(v.line)}
-          <button onclick={() => game.showVehicle(v.id)}><span class="cut grow">{v.name}</span>{#if l}<Badge name={l.name} color={l.color} />{:else}<span class="small dim">{t('fleet.idle')}</span>{/if}</button>
+          <button onclick={() => game.showVehicle(v.id)}><span class="cut grow">{v.name}</span>{#if l}<Badge name={l.name} color={l.color} />{:else if !v.charter}<span class="small dim">{t('fleet.idle')}</span>{/if}{#if v.charter}<span class="small good">{t('ch.tab')}</span>{/if}</button>
         {/each}
       </div>
     </div>

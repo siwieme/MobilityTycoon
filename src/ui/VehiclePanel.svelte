@@ -3,6 +3,7 @@
   import { money, num, t } from '../core/i18n.svelte.ts';
   import type { GameMap } from '../map/map';
   import Badge from './Badge.svelte';
+  import Icon from './Icon.svelte';
   import Photo from './Photo.svelte';
   import Vehicle from './Vehicle.svelte';
   let { map }: { map: GameMap | null } = $props();
@@ -35,11 +36,12 @@
     <p class="soft">{ty.name}{#if ty.op}, {ty.op}{/if}{#if v.lease}, {t('fleet.leased')}{/if}</p>
     {#if ty.imgs}<Vehicle type={ty} width={330} />{/if}
     {#if where}<p>{where}</p>{/if}
+    {#if v.charter}<button class="item" onclick={() => (game.panel = 'charters')}><Icon name={ty.kind} /><span class="grow">{t(game.s.charters.find((c) => c.id === v.charter)?.state === 'out' ? 'fleet.charter' : 'fleet.reserved')}</span></button>{/if}
     {#if l}<button class="item" onclick={() => game.showLine(l.id)}><Badge name={l.name} color={l.color} /><span class="cut grow">{game.name(l.stops[0])} – {game.name(l.stops[l.stops.length - 1])}</span></button>
       <button class="btn" onclick={() => { if (map) { map.follow = v.id; map.map.zoomTo(Math.max(map.map.getZoom(), ty.kind === 'plane' ? 6 : 12)); } }}>{t('fleet.follow')}</button>{/if}
     <p class="soft small n">{t('fleet.km', { n: num(Math.round(v.km)) })}</p>
-    <label class="field"><span>{t('fleet.move')}</span><select value={v.line ?? ''} onchange={(e) => game.do('assign', [v.id], e.currentTarget.value || null)}><option value="">{t('fleet.idle')}</option>{#each lines as x}<option value={x.id}>{x.name}: {game.name(x.stops[0])} – {game.name(x.stops[x.stops.length - 1])}</option>{/each}</select></label>
-    <button class="btn ghost" onclick={async () => { if (await game.do('sell', [v.id])) game.panel = 'fleet'; }}>{v.lease ? t('fleet.return') : t('fleet.sellFor', { x: money(worth) })}</button>
+    <label class="field"><span>{t('fleet.move')}</span><select disabled={!!v.charter} value={v.line ?? ''} onchange={(e) => game.do('assign', [v.id], e.currentTarget.value || null)}><option value="">{t('fleet.idle')}</option>{#each lines as x}<option value={x.id}>{x.name}: {game.name(x.stops[0])} – {game.name(x.stops[x.stops.length - 1])}</option>{/each}</select></label>
+    <button class="btn ghost" disabled={!!v.charter} onclick={async () => { if (await game.do('sell', [v.id])) game.panel = 'fleet'; }}>{v.lease ? t('fleet.return') : t('fleet.sellFor', { x: money(worth) })}</button>
   </div>
 {/if}
 

@@ -2,6 +2,7 @@ import { haversineKm } from '../core/geo';
 import { dayOf, news, nextId } from '../core/state';
 import type { Contract, GameState, Mode } from '../core/types';
 import type { Itin } from './network';
+import { dayResult } from '../core/result';
 import type { Sim } from './sim';
 import type { CityRec } from './world';
 
@@ -19,7 +20,7 @@ const avgPax = (s: GameState) => {
   return l.length ? l.reduce((a, d) => a + d.pax, 0) / l.length : 0;
 };
 const modeLines = (s: GameState, ms: Mode[]) => s.lines.filter((l) => ms.includes(l.mode) && l.hist.some((h) => h.pax > 0)).length;
-const profit7 = (s: GameState) => s.ledger.slice(-7).reduce((a, d) => a + d.tickets + d.subsidy + d.shops - d.running - d.crew - d.access - d.upkeep - d.other, 0);
+const profit7 = (s: GameState) => s.ledger.slice(-7).reduce((a, d) => a + dayResult(d), 0);
 const countries = (sim: Sim) => new Set(sim.s.lines.filter((l) => l.hist.some((h) => h.pax > 0)).flatMap((l) => l.stops.map((x) => sim.world.places.get(x)?.cc ?? ''))).size;
 const cross = (sim: Sim) => sim.s.lines.filter((l) => l.hist.some((h) => h.pax > 0) && new Set(l.stops.map((x) => sim.world.places.get(x)?.cc)).size > 1).length;
 

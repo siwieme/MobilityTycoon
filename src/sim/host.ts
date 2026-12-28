@@ -1,14 +1,16 @@
 import { Cities, type RoadMode } from '../city/city';
 import type { HostEvent, LegView, LineView, NetView, PlaceInfo, Slim, VehView, LiveArea } from '../core/protocol';
 import { modernize, nextId } from '../core/state';
-import type { GameData, GameState, LngLat, Weather } from '../core/types';
+import type { AdKind, DealKind, GameData, GameState, LngLat, Weather } from '../core/types';
 import { Actions, type Draft } from './actions';
 import { Advisor, between } from './advice';
 import { GOALS } from './career';
 import type { LiveEvent } from './disruptions';
 import { companyValue, creditLimit, gateCost, parked, resale, room, stationCost } from './economy';
 import type { LineRt } from './network';
+import { Promotion, popularity } from './popular';
 import { Sim } from './sim';
+import { summary } from './summary';
 import { ANY_RAIL, commonProfile, type RailPath } from './world';
 
 /** Runs inside the worker: owns the simulation, advances the clock, and answers the page. */
@@ -206,6 +208,26 @@ const api = {
   answer: (...a: Parameters<Actions['answer']>) => act.answer(...a),
   event: (id: string) => sim!.events.info(id),
   supportEvent: (id: string, what: 'promo' | 'room') => sim!.events.support(id, what),
+  popularity: (id: string) => popularity(sim!, id),
+  advertise: (id: string, kind: AdKind) => new Promotion(sim!).advertise(id, kind),
+  freeWeekend: (id: string) => new Promotion(sim!).freeWeekend(id),
+  deal: (id: string, kind: DealKind, on: boolean) => new Promotion(sim!).deal(id, kind, on),
+  charter: (id: string, picks?: Record<string, number>) => sim!.charters.info(id, picks),
+  /** Accept a private trip and look up its route for the map. */
+  async acceptCharter(id: string, picks: Record<string, number>) {
+    const c = sim!.charters.get(id);
+    const mine = sim;
+    let road;
+    if (c.mode === 'coach') road = await cities.leg([c.from.lon, c.from.lat], [c.to.lon, c.to.lat], 'coach').catch(() => undefined);
+    else if (c.mode === 'train') {
+      const p = sim!.world.path(c.from.id!, c.to.id!);
+      if (p) c.rail = railView(p);
+    }
+    if (sim !== mine) throw new Error(STALE);
+    sim!.charters.accept(id, picks, road);
+  },
+  declineCharter: (id: string) => sim!.charters.decline(id),
+  summary: () => summary(sim!),
   quoteProject: (...a: Parameters<Actions['quoteProject']>) => act.quoteProject(...a),
   startProject: (...a: Parameters<Actions['startProject']>) => act.startProject(...a),
 
@@ -307,7 +329,7 @@ const api = {
   },
 };
 export type Api = typeof api;
-const passive = new Set<string>(['area', 'between', 'partners', 'improve', 'propose', 'event', 'quote', 'forecast', 'recommend', 'tune', 'expect', 'draft', 'railLegs', 'company', 'resale', 'disruption', 'place', 'spots', 'density', 'works', 'leg', 'save', 'init']);
+const passive = new Set<string>(['area', 'between', 'partners', 'improve', 'propose', 'event', 'popularity', 'charter', 'summary', 'quote', 'forecast', 'recommend', 'tune', 'expect', 'draft', 'railLegs', 'company', 'resale', 'disruption', 'place', 'spots', 'density', 'works', 'leg', 'save', 'init']);
 
 self.onmessage = async (e: MessageEvent<{ id: number; fn: keyof Api; args: unknown[] }>) => {
   const { id, fn, args } = e.data;

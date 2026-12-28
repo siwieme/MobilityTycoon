@@ -147,6 +147,27 @@ export interface DayStat {
   left: number;
   trips: number;
   late: number;
+  /** people who know the line, and regulars, at the end of the day (0..1) */
+  known?: number;
+  regs?: number;
+}
+
+export type AdKind = 'local' | 'online' | 'big';
+export type DealKind = 'day' | 'pass';
+/** The last advertising campaign of a line. */
+export interface Ad {
+  kind: AdKind;
+  start: number;
+  end: number;
+  paid: number;
+  /** 1 = new to people, less when the previous campaign was recent */
+  fresh: number;
+  /** share of people who would know the line without it */
+  known: number;
+  /** what it brought so far, with subsidy */
+  pax: number;
+  income: number;
+  done?: boolean;
 }
 
 export interface Line {
@@ -163,6 +184,12 @@ export interface Line {
   openedDay: number;
   /** 0.35 when new, grows to 1 as people discover the line */
   fame: number;
+  /** share of passengers who keep coming back, 0..0.75 */
+  regulars: number;
+  ad?: Ad;
+  deals?: DealKind[];
+  /** free opening weekend, planned or the last one */
+  free?: { start: number; end: number };
   /** share of trips on time, moving average */
   punct: number;
   /** average load of the busiest section, moving average */
@@ -186,6 +213,8 @@ export interface Vehicle {
   /** leased vehicles cost a daily fee instead of the price */
   lease?: boolean;
   km: number;
+  /** booked for this private trip */
+  charter?: string;
 }
 
 export interface Depot {
@@ -208,6 +237,56 @@ export interface LedgerDay {
   invest: number;
   cash: number;
   pax: number;
+  /** private trips, after paying hired vehicles */
+  charter?: number;
+}
+
+export type CharterKind = 'fans' | 'team' | 'school' | 'staff' | 'ski' | 'holiday' | 'shuttle';
+export type CharterMode = 'coach' | 'train' | 'plane';
+export interface CharterPlace {
+  name: string;
+  lat: number;
+  lon: number;
+  /** station or airport */
+  id?: string;
+}
+/** A private trip for a group: there, a stay, and back. */
+export interface Charter {
+  id: string;
+  kind: CharterKind;
+  mode: CharterMode;
+  /** the same customer comes back when satisfied */
+  client: string;
+  /** how often we carried this customer before */
+  again: number;
+  from: CharterPlace;
+  to: CharterPlace;
+  people: number;
+  /** vehicles of usual size this takes */
+  size: number;
+  /** one way */
+  km: number;
+  min: number;
+  leave: number;
+  stay: number;
+  /** answer before this moment */
+  until: number;
+  pay: number;
+  state: 'offer' | 'booked' | 'out';
+  /** event whose visitors ride back and forth all day */
+  event?: string;
+  own: string[];
+  hired: number;
+  hire: number;
+  /** what our own vehicles cost to run */
+  cost: number;
+  /** line each vehicle returns to */
+  back?: Record<string, string | null>;
+  /** minutes of delay */
+  late: number;
+  /** street geometry, or edges of the railway */
+  g?: string;
+  rail?: [number, 0 | 1, LngLat, LngLat][];
 }
 
 export type DisruptionKind = 'block' | 'slow' | 'breakdown' | 'weather' | 'road';
@@ -362,6 +441,9 @@ export interface GameState {
   projects: Project[];
   goals: string[];
   contracts: Contract[];
+  charters: Charter[];
+  /** trips done per customer */
+  clients: Record<string, number>;
   ledger: LedgerDay[];
   today: LedgerDay;
   totals: { pax: number; transfers: number; modes: Partial<Record<Mode, number>>; solved: number };

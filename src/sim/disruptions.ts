@@ -169,7 +169,7 @@ export class Disruptions {
   private ownBuses(lat: number, lon: number): boolean {
     const s = this.s;
     const w = this.sim.world;
-    const idle = s.vehicles.filter((v) => !v.line && ['bus', 'coach'].includes(w.type(v.type).kind)).length;
+    const idle = s.vehicles.filter((v) => !v.line && !v.charter && ['bus', 'coach'].includes(w.type(v.type).kind)).length;
     return idle > 0 && s.depots.some((x) => {
       const p = w.places.get(x.place);
       return x.kind === 'road' && p && haversineKm(p.lat, p.lon, lat, lon) < 80;

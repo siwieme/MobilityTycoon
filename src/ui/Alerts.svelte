@@ -1,18 +1,8 @@
 <script lang="ts">
   import { game } from '../core/game.svelte.ts';
-  import { clock, money, num, shortDate, t } from '../core/i18n.svelte.ts';
-  import type { NewsItem } from '../core/types';
+  import { clock, num, shortDate, t } from '../core/i18n.svelte.ts';
+  import { newsText } from './news';
   const list = $derived(game.s.disruptions.filter((d) => d.hits.length));
-  function text(n: NewsItem) {
-    const a = { ...n.args };
-    if (a.cause) a.cause = t(`cause.${a.cause}`);
-    if (a.goal) a.goal = t(`goal.${a.goal}`);
-    if (a.reward) a.reward = money(Number(a.reward));
-    if (a.event) a.event = t(`event.${a.event}`, { city: String(a.city ?? '') });
-    if (a.income) a.income = money(Number(a.income));
-    if (a.day) a.day = shortDate(Number(a.day));
-    return t(n.key, a);
-  }
 </script>
 
 <h2>{t('nav.alerts')}</h2>
@@ -27,7 +17,7 @@
 </div>
 {#if game.s.news.length}
   <div class="sec top"><h3>{t('news.title')}</h3>
-    {#each game.s.news.slice(0, 30) as n}<p class="news"><span class="dim small n">{shortDate(n.min)} {clock(n.min)}</span><br /><span class={n.tone === 'info' ? 'soft' : n.tone}>{text(n)}</span></p>{/each}
+    {#each game.s.news.slice(0, 30) as n}<p class="news"><span class="dim small n">{shortDate(n.min)} {clock(n.min)}</span><br /><span class={n.tone === 'info' ? 'soft' : n.tone}>{newsText(n)}</span></p>{/each}
   </div>
 {/if}
 

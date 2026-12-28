@@ -101,7 +101,7 @@ const PLANS: Record<Mode, [number, number, number][]> = {
 };
 
 /** Expected results of one line on an average weekday, with full vehicles taken into account. */
-export function estimate(sim: Sim, net: Network, rt: LineRt, lease = false, as: LineRt = rt): Omit<Forecast, 'others'> {
+export function estimate(sim: Sim, net: Network, rt: LineRt, lease = false, as: LineRt = rt, more = 1): Omit<Forecast, 'others'> {
   const c = sim.s.diff.cost;
   const full = rt.slots.length * 2;
   const share = rt.have ? Math.min(1, rt.have / rt.need) : 0;
@@ -123,7 +123,7 @@ export function estimate(sim: Sim, net: Network, rt: LineRt, lease = false, as: 
     let money = 0;
     let sup = 0;
     for (const { it, l } of mine) {
-      const x = it.base * shareOfDay(it.kind, h * 60, h * 60 + 180);
+      const x = it.base * more * shareOfDay(it.kind, h * 60, h * 60 + 180);
       want += x;
       money += x * l.fare;
       if (rt.mode === 'train') sup += x * railSupport(rideKm(as, l.from, l.to));
@@ -189,7 +189,7 @@ export class Actions {
   private draftLine(d: Draft): Line {
     const old = d.id ? this.s.lines.find((l) => l.id === d.id) : undefined;
     return {
-      ...(old ?? { openedDay: 0, fame: 1, punct: 0.92, crowd: 0.5, today: emptyDay(), hist: [], slotF: -1, slotB: -1, standing: 'wait' as Response }),
+      ...(old ?? { openedDay: 0, fame: 1, regulars: 0, punct: 0.92, crowd: 0.5, today: emptyDay(), hist: [], slotF: -1, slotB: -1, standing: 'wait' as Response }),
       id: d.id ?? '~draft', mode: d.mode, name: d.name, color: d.color, stops: d.stops, road: d.road, plan: d.plan, fare: d.fare,
       paused: false,
     };
@@ -245,7 +245,7 @@ export class Actions {
       const t = d.type ? this.w.type(d.type) : null;
       const mine = old ? s.vehicles.filter((v) => v.line === old.id).length : 0;
       if (t && d.count > 0) {
-        const idle = s.vehicles.filter((v) => !v.line && v.type === t.id).length;
+        const idle = s.vehicles.filter((v) => !v.line && !v.charter && v.type === t.id).length;
         const buy = Math.max(0, d.count - idle);
         if (buy) {
           const k = depotKind(d.mode);
@@ -395,13 +395,13 @@ export class Actions {
     } else {
       line = {
         id: nextId(s, 'l'), mode: d.mode, name: d.name, color: d.color, stops: d.stops, road: d.road, plan: d.plan, fare: d.fare,
-        openedDay: Math.floor(s.min / 1440), fame: FAME0[s.diff.id], punct: 0.92, crowd: 0.4, today: emptyDay(), hist: [], slotF: -1, slotB: -1, standing: 'wait',
+        openedDay: Math.floor(s.min / 1440), fame: FAME0[s.diff.id], regulars: 0, punct: 0.92, crowd: 0.4, today: emptyDay(), hist: [], slotF: -1, slotB: -1, standing: 'wait',
       };
       s.lines.push(line);
     }
     if (d.type && d.count > 0) {
       const t = this.w.type(d.type);
-      const idle = s.vehicles.filter((v) => !v.line && v.type === t.id).slice(0, d.count);
+      const idle = s.vehicles.filter((v) => !v.line && !v.charter && v.type === t.id).slice(0, d.count);
       for (const v of idle) v.line = line.id;
       const buy = d.count - idle.length;
       if (buy > 0) {
@@ -488,6 +488,7 @@ export class Actions {
     for (const id of ids) {
       const v = this.s.vehicles.find((x) => x.id === id);
       if (!v) continue;
+      if (v.charter) throw new Error('charter');
       if (l) this.fits(this.w.type(v.type), l);
       v.line = line;
     }
@@ -496,6 +497,7 @@ export class Actions {
   }
   sell(ids: string[]) {
     let x = 0;
+    if (this.s.vehicles.some((v) => v.charter && ids.includes(v.id))) throw new Error('charter');
     for (const id of ids) {
       const i = this.s.vehicles.findIndex((v) => v.id === id);
       if (i < 0) continue;

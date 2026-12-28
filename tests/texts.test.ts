@@ -26,3 +26,14 @@ it('is complete in both languages, with the same blanks', () => {
     expect(blanks(nl), k).toBe(blanks(en));
   }
 });
+
+it('covers everything the daily summary can say', () => {
+  const src = readFileSync(new URL('../src/sim/summary.ts', import.meta.url), 'utf8');
+  const missing: string[] = [];
+  for (const [kind, re] of [['good', /good\.push\(\{ key: ([^,]+),/g], ['bad', /bad\.push\(\{ key: ([^,]+),/g], ['next', /next(?:: Point)? = \{ key: ([^,]+),/g]] as const) {
+    const keys = [...src.matchAll(re)].flatMap((m) => [...m[1].matchAll(/'(\w+)'/g)].map((x) => `${kind}.${x[1]}`));
+    expect(keys.length).toBeGreaterThan(4);
+    missing.push(...keys.filter((k) => !TEXTS[k]));
+  }
+  expect(missing).toEqual([]);
+});

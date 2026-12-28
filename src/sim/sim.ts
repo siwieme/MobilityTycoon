@@ -6,10 +6,12 @@ import { Career } from './career';
 import { Demand } from './demand';
 import { Disruptions } from './disruptions';
 import { endOfDay } from './economy';
+import { Charters } from './charters';
 import { Events } from './events';
 import { AIR_NAV, CREW, STOP_FEE, RAIL_SUPPORT_PAX, SUBSIDY, TRACK_FEE, landingFee, railSupport } from './fares';
 import { Network, arrivals, headwayNow, rideKm, type Group, type Itin, type LegRt, type LineRt } from './network';
 import { DWELL, ON_TIME, TURN, nextSlot } from './schedule';
+import { adShare, isFree } from './popular';
 import { World } from './world';
 
 /** A vehicle in service. */
@@ -41,6 +43,7 @@ export class Sim {
   dis: Disruptions;
   career: Career;
   events: Events;
+  charters: Charters;
   rng: Rng;
   runs = new Map<string, Run>();
   dirty = true;
@@ -60,6 +63,7 @@ export class Sim {
     this.career = new Career(this);
     this.events = new Events(this);
     this.net.boost = this.events.boost;
+    this.charters = new Charters(this);
     this.hour = Math.floor(s.min / 60);
     this.refresh();
   }
@@ -170,6 +174,7 @@ export class Sim {
     const s = this.s;
     this.giveUp();
     this.dis.hourly();
+    this.charters.hourly();
     for (const p of s.projects.filter((x) => x.done <= s.min)) {
       s.projects.splice(s.projects.indexOf(p), 1);
       for (const k of p.edges) s.infra[k] = { ...s.infra[k], ...p.up };
@@ -182,6 +187,7 @@ export class Sim {
       this.career.daily();
       s.today = emptyLedger(dayOf(s.min));
       this.events.daily();
+      this.charters.daily();
       // people discover new connections: refresh the journeys once a week
       if (dayOf(s.min) % 7 === 0) this.dirty = true;
     }
@@ -377,15 +383,17 @@ export class Sim {
     let paid = 0;
     let n = 0;
     let regional = 0;
+    const free = isFree(rt.line, now);
     const take = (it: Itin, leg: number, k: number) => {
       if (k < 1e-4) return;
       const have = r.on.find((g) => g.it === it && g.leg === leg);
       if (have) have.n += k;
       else r.on.push({ it, leg, n: k, since: now });
-      paid += k * it.legs[leg].fare;
+      const fare = free ? 0 : it.legs[leg].fare;
+      paid += k * fare;
       if (it.ev && it.extra) {
         if (leg === 0) it.ev.pax += k * it.extra;
-        it.ev.income += k * it.extra * it.legs[leg].fare;
+        it.ev.income += k * it.extra * fare;
       }
       if (rt.mode === 'train') regional += k * railSupport(rideKm(rt, it.legs[leg].from, it.legs[leg].to));
       n += k;
@@ -432,6 +440,11 @@ export class Sim {
     s.cash += paid + sub;
     s.today.tickets += paid;
     s.today.subsidy += sub;
+    const share = n > 0 ? adShare(rt.line, now) : 0;
+    if (share > 0) {
+      rt.line.ad!.pax += n * share;
+      rt.line.ad!.income += (paid + sub) * share;
+    }
     s.totals.modes[rt.mode] = (s.totals.modes[rt.mode] ?? 0) + n;
     rt.line.today.pax += n;
     rt.line.today.rev += paid + sub;
@@ -499,7 +512,7 @@ export class Sim {
         if (it.w > 0.01) {
           const n = it.w;
           it.w = 0;
-          const fare = n * it.legs[0].fare;
+          const fare = isFree(rt.line, this.s.min) ? 0 : n * it.legs[0].fare;
           this.s.cash += fare;
           this.s.today.tickets += fare;
           rt.line.today.rev += fare;

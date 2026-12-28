@@ -2,6 +2,7 @@ import { DAY, dayOf, emptyDay, news } from '../core/state';
 import { clamp } from '../core/util';
 import type { Depot, DepotKind, GameState, Vehicle, VehicleType } from '../core/types';
 import { depotKind } from '../core/types';
+import { closeAds, habits } from './popular';
 import type { Sim } from './sim';
 import type { Place, World } from './world';
 
@@ -97,7 +98,6 @@ export function endOfDay(sim: Sim) {
     t.cost += perLine.get(l.id) ?? 0;
     if (t.trips) {
       l.punct = l.punct * 0.8 + (1 - t.late / t.trips) * 0.2;
-      l.fame = Math.min(1, l.fame + 0.02 * (0.4 + l.punct * 0.6));
     }
     const load = sim.takeLoad(l);
     if (load !== null) l.crowd = l.crowd * 0.75 + load * 0.25;
@@ -106,9 +106,13 @@ export function endOfDay(sim: Sim) {
     quality += q * t.pax;
     weight += t.pax;
     l.hist.push(t);
+    if (t.trips) habits(l, sim.net.rts.get(l.id)?.comfort ?? 3, s.min);
+    t.known = l.fame;
+    t.regs = l.regulars;
     if (l.hist.length > 60) l.hist.shift();
     l.today = emptyDay();
   }
+  closeAds(sim);
   if (weight > 0) s.rep = clamp(s.rep + clamp(quality / weight - s.rep, -40, 40) * 0.02, 0, 100);
   if (s.cash < 0 && !s.rich) {
     s.rep = clamp(s.rep - 0.5, 0, 100);

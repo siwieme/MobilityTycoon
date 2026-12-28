@@ -3,6 +3,7 @@ import { MinHeap } from '../core/util';
 import type { GameState, Line, Mode, TravelEvent, VehicleType } from '../core/types';
 import { Demand, VOT, altCost, choose } from './demand';
 import { LOCAL_TRANSFER, baseFare } from './fares';
+import { REGULARS_LIFT, dealPrice, hype } from './popular';
 import { CUM, DWELL, TURN, headwayAt, slots, vehiclesNeeded, waitFor, type DemandKind } from './schedule';
 import { ANY_RAIL, commonProfile, type RailPath, type RailProfile, type World } from './world';
 
@@ -184,7 +185,7 @@ export function rideMin(rt: LineRt, i: number, j: number) {
 }
 export function rideFare(rt: LineRt, i: number, j: number) {
   const km = rideKm(rt, i, j);
-  return baseFare(rt.mode, km, (km / Math.max(1, rideMin(rt, i, j))) * 60) * rt.line.fare;
+  return baseFare(rt.mode, km, (km / Math.max(1, rideMin(rt, i, j))) * 60) * rt.line.fare * dealPrice(rt.line);
 }
 
 /** Trains per hour each kind of track can take on top of today's traffic. */
@@ -491,14 +492,18 @@ export class Network {
     for (const it of this.itins) {
       let cost = it.cost;
       let fame = 1;
+      let regs = 0;
+      let lift = 0;
       for (const { l, from, to } of it.legs) {
         const ln = l.line;
         cost += (1 - ln.punct) * 14 + Math.max(0, ln.crowd - 0.85) * 0.5 * Math.min(40, rideMin(l, from, to));
         fame = Math.min(fame, ln.fame);
+        regs += ln.regulars / it.legs.length;
+        lift += hype(ln, this.s.min) / it.legs.length;
       }
-      it.base = it.pool * choose(it.kind, cost, it.alt) * fame * rep * this.s.diff.demand;
+      it.base = it.pool * choose(it.kind, cost, it.alt) * fame * (1 + REGULARS_LIFT * regs) * rep * this.s.diff.demand;
       const [x, ev] = this.boost ? this.boost(it) : [1, null];
-      it.daily = it.base * x;
+      it.daily = it.base * x * lift;
       it.ev = ev;
       it.extra = 1 - 1 / x;
     }

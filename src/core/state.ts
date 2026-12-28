@@ -17,12 +17,16 @@ export const FAME0: Record<Difficulty['id'], number> = { relaxed: 0.8, normal: 0
 export function modernize(s: GameState): GameState {
   if (s.diff.id !== 'custom') s.diff = { ...DIFFS[s.diff.id] };
   s.events ??= [];
+  s.charters ??= [];
+  s.clients ??= {};
+  // lines from before regulars were counted: people have had time to get used to them
+  for (const l of s.lines) l.regulars ??= Math.min(0.3, Math.max(0, dayOf(s.min) - l.openedDay) * 0.005) * l.punct;
   return s;
 }
 
 export const emptyDay = (): DayStat => ({ pax: 0, rev: 0, cost: 0, left: 0, trips: 0, late: 0 });
 export const emptyLedger = (day: number): LedgerDay => ({
-  day, tickets: 0, subsidy: 0, shops: 0, running: 0, crew: 0, access: 0, upkeep: 0, other: 0, invest: 0, cash: 0, pax: 0,
+  day, tickets: 0, subsidy: 0, shops: 0, running: 0, crew: 0, access: 0, upkeep: 0, other: 0, invest: 0, cash: 0, pax: 0, charter: 0,
 });
 
 export interface NewGameOptions {
@@ -49,7 +53,7 @@ export function newGame(o: NewGameOptions): GameState {
     cash: o.diff.cash, loan: 0, rep: 50, min: 4 * DAY + 300, uid: 1,
     licences: o.mode === 'free' ? [] : [o.cc],
     concessions: [], stops: [], presence: {}, gates: {}, depots: [], vehicles: [], lines: [], growth: {}, disruptions: [], events: [], seenLive: [], liveHit: { trains: -1e9, roads: -1e9 },
-    weather: {}, infra: {}, links: [], projects: [], goals: [], contracts: [], ledger: [], today: emptyLedger(4),
+    weather: {}, infra: {}, links: [], projects: [], goals: [], contracts: [], charters: [], clients: {}, ledger: [], today: emptyLedger(4),
     totals: { pax: 0, transfers: 0, modes: {}, solved: 0 }, news: [],
   };
 }

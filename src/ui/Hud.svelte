@@ -1,8 +1,9 @@
 <script lang="ts">
   import { game } from '../core/game.svelte.ts';
-  import { clock, country, date, money, num, short, t } from '../core/i18n.svelte.ts';
+  import { clock, country, date, money, num, short, signed, t } from '../core/i18n.svelte.ts';
   import { SPEEDS } from '../core/config';
   import type { LngLat } from '../core/types';
+  import { dayResult } from '../core/result';
   import Icon from './Icon.svelte';
 
   let q = $state('');
@@ -29,11 +30,12 @@
 </script>
 
 <header>
-  <div class="money">
+  <button class="money" class:on={game.panel === 'day'} aria-label={t('day.open')} title={t('day.open')} onclick={() => game.open('day')}>
     <b class="n" class:bad={game.s.cash < 0 && !game.s.rich}>{game.s.rich ? t('hud.unlimited') : money(game.s.cash)}</b>
-    <span title={t('hud.pax')}><Icon name="people" size={16} /><span class="n">{num(Math.round(yest?.pax ?? game.s.today.pax))}</span></span>
+    {#if yest}<span class="n day" class:good={dayResult(yest) > 0} class:bad={dayResult(yest) < 0}>{signed(dayResult(yest))}</span>{/if}
+    <span class="pax" title={t('hud.pax')}><Icon name="people" size={16} /><span class="n">{num(Math.round(yest?.pax ?? game.s.today.pax))}</span></span>
     <span title={t('hud.rep')}><Icon name="star" size={16} /><span class="n">{num(game.s.rep, 0)}</span></span>
-  </div>
+  </button>
   <div class="time">
     <div class="now"><b class="n">{clock(game.min)}</b><span>{date(game.min)}</span></div>
     <div class="speeds">
@@ -62,7 +64,8 @@
 <style>
   header { position: fixed; top: 12px; right: 12px; z-index: 2; display: flex; gap: 8px; align-items: stretch; }
   .money, .time { display: flex; align-items: center; gap: 14px; padding: 7px 14px; border-radius: 12px; background: #0b1118eb; box-shadow: 0 0 0 1px var(--line); }
-  .money b { font: 600 1.45rem/1 var(--head); }
+  .money:hover, .money.on { background: var(--raise); } .money.on { box-shadow: 0 0 0 1px var(--go); }
+  .money b { font: 600 1.45rem/1 var(--head); } .money .day { color: inherit; } .money .day.good { color: var(--good); } .money .day.bad { color: var(--bad); }
   .money span { display: flex; align-items: center; gap: 5px; color: var(--soft); }
   .now { display: flex; flex-direction: column; line-height: 1.1; min-width: 104px; }
   .now b { font: 600 1.45rem/1 var(--head); color: var(--go); }
@@ -86,7 +89,7 @@
     .money, .time { padding: 6px 9px; gap: 9px; }
     .money { flex-wrap: wrap; row-gap: 2px; flex: 1; align-content: center; }
     .money b { width: 100%; font-size: 1.25rem; }
-    .money span { font-size: 0.85rem; }
+    .money span { font-size: 0.85rem; } .money .day + .pax { display: none; }
     .now { min-width: 0; } .now b { font-size: 1.25rem; } .now span { font-size: 0.72rem; }
     .speeds button { min-width: 30px; padding: 0 3px; font-size: 0.86rem; }
     .speeds .first { display: none; }

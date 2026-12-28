@@ -64,6 +64,8 @@ interface Leg {
 export class GameMap {
   map!: maplibregl.Map;
   private legs = new Map<string, Leg[]>();
+  private trips = new Map<string, Leg>();
+  private hadTrips = false;
   private ready = false;
   private raf = 0;
   private lastFrame = 0;
@@ -161,7 +163,7 @@ export class GameMap {
 
   private layers() {
     const m = this.map;
-    for (const id of ['rail', 'heat', 'lines', 'ghost', 'stations', 'airports', 'spots', 'stops', 'draft', 'veh', 'dis', 'works', 'pick', 'pull', 'event'])
+    for (const id of ['rail', 'heat', 'lines', 'ghost', 'stations', 'airports', 'spots', 'stops', 'draft', 'veh', 'dis', 'works', 'pick', 'pull', 'event', 'charter', 'charter-veh'])
       m.addSource(id, { type: 'geojson', data: fc(), ...(id === 'rail' ? { tolerance: 0.6 } : {}) });
     const col: ExpressionSpecification = ['get', 'color'];
     const w = (a: number, b: number, c: number): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], 5, a, 10, b, 15, c];
@@ -179,6 +181,7 @@ export class GameMap {
     m.addLayer({ id: 'lines-case', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#080d13', 'line-width': w(3.4, 6, 11), 'line-opacity': 0.85 } }, firstLabel);
     m.addLayer({ id: 'lines', type: 'line', source: 'lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': col, 'line-width': w(1.8, 3.4, 6.5), 'line-opacity': ['case', ['==', ['get', 'dim'], true], 0.3, 1] } }, firstLabel);
     m.addLayer({ id: 'lines-hit', type: 'line', source: 'lines', filter: ['==', ['get', 'hit'], true], paint: { 'line-color': '#ff4d4d', 'line-width': w(2.4, 4.4, 8), 'line-dasharray': [0.8, 1.4] } }, firstLabel);
+    m.addLayer({ id: 'charter', type: 'line', source: 'charter', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#dfe8f0', 'line-width': w(1.6, 2.6, 4), 'line-dasharray': [0.6, 2.2], 'line-opacity': ['case', ['get', 'on'], 0.95, 0.5] } }, firstLabel);
     m.addLayer({ id: 'ghost', type: 'line', source: 'ghost', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'bad'], true], '#ff4d4d', ['==', ['get', 'fresh'], true], ACCENT, col], 'line-width': w(2.4, 4.4, 7), 'line-dasharray': [1.4, 1.1] } });
 
     m.addLayer({ id: 'spots', type: 'circle', source: 'spots', minzoom: 12.2, layout: { visibility: 'none' }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 1.8, 16, 6], 'circle-color': ['case', ['get', 'tram'], '#3ddbc1', '#8ea3b8'], 'circle-stroke-color': '#0a0f16', 'circle-stroke-width': 1, 'circle-opacity': 0.9 } });
@@ -198,6 +201,7 @@ export class GameMap {
     m.addLayer({ id: 'stop-names', type: 'symbol', source: 'stops', minzoom: 13, layout: { 'text-field': ['get', 'name'], 'text-font': REG, 'text-size': 11, 'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': '#dfe8f0', 'text-halo-color': '#0a0f16', 'text-halo-width': 1.4 } });
     m.addLayer({ id: 'draft-names', type: 'symbol', source: 'draft', layout: { 'text-field': ['get', 'n'], 'text-font': BOLD, 'text-size': 11, 'text-allow-overlap': true }, paint: { 'text-color': '#0a0f16' } });
     m.addLayer({ id: 'veh', type: 'symbol', source: 'veh', layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 5, ['match', ['get', 'mode'], 'plane', 0.42, 'train', 0.32, 0.1], 10, ['match', ['get', 'mode'], ['plane', 'train'], 0.55, 0.34], 15, 0.85], 'icon-rotate': ['get', 'rot'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+    m.addLayer({ id: 'charter-veh', type: 'symbol', source: 'charter-veh', layout: { 'icon-image': ['get', 'icon'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 5, 0.42, 10, 0.55, 15, 0.85], 'icon-rotate': ['get', 'rot'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
     m.addLayer({ id: 'veh-full', type: 'circle', source: 'veh', minzoom: 9, filter: ['>=', ['get', 'load'], 0.95], paint: { 'circle-radius': 3, 'circle-color': '#ff4d4d', 'circle-stroke-color': '#0a0f16', 'circle-stroke-width': 1, 'circle-translate': [8, -8] } });
     m.addLayer({ id: 'dis', type: 'circle', source: 'dis', paint: { 'circle-radius': 9, 'circle-color': ['case', ['get', 'open'], '#ff4d4d', '#ff8a4c'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
     m.addLayer({ id: 'dis-mark', type: 'symbol', source: 'dis', layout: { 'text-field': '!', 'text-font': BOLD, 'text-size': 13, 'text-allow-overlap': true }, paint: { 'text-color': '#fff' } });
@@ -253,16 +257,17 @@ export class GameMap {
         void game.addStreetStop(lat, lon);
         return;
       }
-      const x = at(e, ['event', 'dis', 'veh', 'stops', 'stations', 'airports', 'lines'], r - 2);
+      const x = at(e, ['event', 'dis', 'charter-veh', 'veh', 'stops', 'stations', 'airports', 'lines', 'charter'], r - 2);
       if (!x) return;
       const id = String(x.properties.id);
       if (x.layer.id === 'event') game.panel = 'events';
+      else if (x.layer.id === 'charter' || x.layer.id === 'charter-veh') game.panel = 'charters';
       else if (x.layer.id === 'dis') game.alert = id;
       else if (x.layer.id === 'veh') game.showVehicle(id);
       else if (x.layer.id === 'lines') game.showLine(id);
       else game.showPlace(id);
     });
-    const names: Record<string, boolean> = { spots: true, stops: true, stations: true, airports: true, veh: true, lines: true };
+    const names: Record<string, boolean> = { spots: true, stops: true, stations: true, airports: true, 'charter-veh': true, charter: true, veh: true, lines: true };
     if (!touch)
       m.on('mousemove', (e) => {
         const l = at(e, Object.keys(names).filter((k) => m.getLayer(k)), 6);
@@ -408,6 +413,52 @@ export class GameMap {
   happenings() {
     if (this.ready && game.s) this.set('event', game.s.events.filter((e) => e.city).map((e) => point([e.lon, e.lat], { id: e.id, name: game.eventName(e), on: e.start <= game.s.min })));
   }
+  /** Routes of private trips that are booked or on the road. */
+  charters() {
+    if (!this.ready || !game.s) return;
+    this.trips.clear();
+    const f: Feature[] = [];
+    for (const c of game.s.charters) {
+      if (c.state === 'offer') continue;
+      const [a, b]: LngLat[] = [[c.from.lon, c.from.lat], [c.to.lon, c.to.lat]];
+      const pts = c.rail ? this.rail(c.rail) : c.g ? decodeLine(c.g) : c.mode === 'plane' ? greatCircle(a, b, 40) : [a, b];
+      if (pts.length < 2) continue;
+      this.trips.set(c.id, { pts, cum: polylineKm(pts) });
+      f.push(path(pts, { id: c.id, name: game.charterName(c), on: c.state === 'out' }));
+    }
+    this.set('charter', f);
+  }
+  /** Vehicles on private trips move by the clock: there, a stay, and back. */
+  private tripVehicles(min: number) {
+    const f: Feature[] = [];
+    for (const c of game.s.charters) {
+      const g = c.state === 'out' ? this.trips.get(c.id) : null;
+      if (!g) continue;
+      const mode = c.kind === 'shuttle' ? 'bus' : c.mode;
+      const icon = this.icon(mode, game.s.company.color);
+      const n = Math.min(6, c.own.length + c.hired);
+      for (let i = 0; i < n; i++) {
+        // the group follows each other closely; shuttles spread over the route
+        const at = min - c.leave - (c.kind === 'shuttle' ? 0 : i * 1.5);
+        let u: number;
+        let back: boolean;
+        if (c.kind === 'shuttle') {
+          const q = (((at / (2 * c.min) + i / n) % 1) + 1) % 1;
+          back = q > 0.5;
+          u = back ? 2 - 2 * q : 2 * q;
+        } else {
+          const there = c.min + c.late;
+          back = at > there + c.stay;
+          u = back ? 1 - (at - there - c.stay) / c.min : at / there;
+        }
+        u = Math.max(0, Math.min(1, u));
+        const [a, b] = [pointAt(g.pts, g.cum, Math.max(0, u - 0.01)), pointAt(g.pts, g.cum, Math.min(1, u + 0.01))];
+        f.push(point(pointAt(g.pts, g.cum, u), { id: c.id, icon, rot: bearing(a, b) + (back ? 180 : 0), name: game.charterName(c) }));
+      }
+    }
+    if (f.length || this.hadTrips) this.set('charter-veh', f);
+    this.hadTrips = f.length > 0;
+  }
   pick() {
     if (this.ready) this.set('pick', (game.picking ?? []).map((id) => point(game.pos(id)!, {})));
   }
@@ -420,6 +471,7 @@ export class GameMap {
     if (!this.ready || !game.s) return;
     const tk = game.tick;
     const min = tk.min + (Math.min(250, now - game.tickAt) / 1000) * tk.speed;
+    this.tripVehicles(min);
     const f: Feature[] = [];
     let at: LngLat | null = null;
     const views = new Map<string, LineView>(game.net.lines.map((l) => [l.id, l]));

@@ -22,6 +22,7 @@
   import Credits from './Credits.svelte';
   import PlacePanel from './PlacePanel.svelte';
   import Events from './Events.svelte';
+  import Summary from './Summary.svelte';
   import Tutorial from './Tutorial.svelte';
   import { startFeeds } from '../core/feeds.svelte.ts';
 
@@ -88,6 +89,17 @@
     void game.s?.events;
     map?.happenings();
   });
+  // every panel starts at its top
+  let side = $state<HTMLElement>();
+  $effect(() => {
+    void [game.panel, game.lineId, game.placeId, game.vehicleId];
+    side?.scrollTo(0, 0);
+  });
+  const trips = $derived(game.s?.charters.map((c) => `${c.id}${c.state}`).join() ?? '');
+  $effect(() => {
+    void [trips, game.geomVersion];
+    map?.charters();
+  });
   let was = '';
   $effect(() => {
     if (map && game.phase !== was) {
@@ -106,9 +118,9 @@
     { id: 'alerts', icon: 'alerts' }, { id: 'events', icon: 'events' }, { id: 'finance', icon: 'finance' }, { id: 'career', icon: 'career' }, { id: 'settings', icon: 'settings' },
   ];
   const open = $derived(game.s?.disruptions.filter((d) => d.hits.some((h) => !d.answer[h.line])).length ?? 0);
-  const soon = $derived(game.s?.events.length ?? 0);
+  const soon = $derived((game.s?.events.length ?? 0) + (game.s?.charters.filter((c) => c.state === 'offer').length ?? 0));
   const drawing = $derived(game.panel === 'editor');
-  const active = $derived(game.panel === 'line' || game.panel === 'editor' ? 'lines' : game.panel === 'vehicle' ? 'fleet' : game.panel === 'credits' ? 'settings' : game.panel);
+  const active = $derived(game.panel === 'line' || game.panel === 'editor' ? 'lines' : game.panel === 'vehicle' ? 'fleet' : game.panel === 'credits' ? 'settings' : game.panel === 'charters' ? 'events' : game.panel);
 </script>
 
 <div class="map" bind:this={el}></div>
@@ -136,7 +148,7 @@
     </div>
   {/if}
   {#if game.panel}
-    <aside class:wide={game.panel === 'shop'} class:drawing class:picking={!!game.picking} class:full={drawing && game.details}>
+    <aside bind:this={side} class:wide={game.panel === 'shop'} class:drawing class:picking={!!game.picking} class:full={drawing && game.details}>
       <button class="x" aria-label={t('nav.close')} onclick={() => (game.panel === 'editor' ? game.closeEditor() : ((game.panel = null), (game.picking = null)))}><Icon name="close" /></button>
       {#if game.panel === 'lines'}<Lines />
       {:else if game.panel === 'line'}{#key game.lineId}<LinePanel />{/key}
@@ -145,7 +157,8 @@
       {:else if game.panel === 'vehicle'}<VehiclePanel {map} />
       {:else if game.panel === 'shop'}<Shop />
       {:else if game.panel === 'build'}<Build />
-      {:else if game.panel === 'events'}<Events />
+      {:else if game.panel === 'events' || game.panel === 'charters'}<Events />
+      {:else if game.panel === 'day'}<Summary />
       {:else if game.panel === 'finance'}<Finance />
       {:else if game.panel === 'alerts'}<Alerts />
       {:else if game.panel === 'career'}<Career />

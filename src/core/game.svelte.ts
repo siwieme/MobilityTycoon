@@ -1,7 +1,7 @@
 import { decodeLine, haversineKm } from './geo';
 import type { DisruptionInfo, HostEvent, LineView, NetView, Slim, Tick } from './protocol';
 import { AUTO, save } from './save';
-import type { Airport, CityStop, GameData, GameState, LngLat, Mode, RailNode, RoadLeg, VehicleType } from './types';
+import type { Charter, Airport, CityStop, GameData, GameState, LngLat, Mode, RailNode, RoadLeg, VehicleType } from './types';
 import type { Api } from '../sim/host';
 import type { Draft, Forecast, Quote } from '../sim/actions';
 import type { Proposal, Tip } from '../sim/advice';
@@ -12,7 +12,7 @@ import { t } from './i18n.svelte.ts';
 type Fn = keyof Api;
 type Ret<K extends Fn> = Awaited<ReturnType<Api[K]>>;
 
-export type Panel = null | 'lines' | 'fleet' | 'shop' | 'build' | 'finance' | 'alerts' | 'career' | 'settings' | 'editor' | 'line' | 'place' | 'vehicle' | 'credits' | 'events';
+export type Panel = null | 'lines' | 'fleet' | 'shop' | 'build' | 'finance' | 'alerts' | 'career' | 'settings' | 'editor' | 'line' | 'place' | 'vehicle' | 'credits' | 'events' | 'charters' | 'day';
 export interface Sprite {
   w: number;
   h: number;
@@ -179,9 +179,13 @@ class Game {
       if (this.min !== min) this.min = min;
     } else if (e.ev === 'net') this.net = e.data;
     else if (e.ev === 'state') {
-      const known = this.s?.company.name === e.data.company.name ? new Set(this.s.events.map((x) => x.id)) : null;
+      const old = this.s?.company.name === e.data.company.name && this.s.seed === e.data.seed && this.s.min <= e.data.min ? this.s : null;
       this.s = e.data;
-      if (known) for (const x of e.data.events) if (!known.has(x.id)) this.toast(t('event.new', { x: this.eventName(x) }), 'good');
+      if (old) {
+        for (const x of e.data.events) if (!old.events.some((y) => y.id === x.id)) this.toast(t('event.new', { x: this.eventName(x) }), 'good');
+        for (const x of e.data.charters) if (x.state === 'offer' && !old.charters.some((y) => y.id === x.id)) this.toast(t('ch.new', { x: this.charterName(x) }), 'good');
+        if (e.data.lines.some((l) => l.hist.length === 1) && !old.lines.some((l) => l.hist.length)) this.toast(t('day.first'), 'info');
+      }
     }
     else if (e.ev === 'save') void save(AUTO, e.data).catch(() => this.toast(t('err.save'), 'bad'));
     else if (e.ev === 'alert') {
@@ -192,6 +196,9 @@ class Game {
 
   eventName(e: { kind: string; key?: string; city: string }) {
     return t(`event.${e.key ?? e.kind}`, { city: e.city });
+  }
+  charterName(c: Charter) {
+    return t(`charter.${c.kind}`, { from: c.from.name, to: c.to.name });
   }
   toast(text: string, tone: 'good' | 'bad' | 'info' = 'info') {
     const id = this.seq++;
